@@ -8,7 +8,7 @@ import WiggleroomWindows
 /// The configurable widget: what each Tool setting shows, and that every state fits the
 /// widget's real size (lesson 26).
 @MainActor
-@Suite struct WidgetTests {
+@Suite(.noVisibleWindows) struct WidgetTests {
     let ctx = PreviewStates.context
     var claude: ToolSnapshot { ToolSnapshot(tool: .claudeCode, usage: SampleData.snapshot(now: PreviewStates.now, timeZone: PreviewStates.timeZone, age: 4 * 60)) }
     var codex: ToolSnapshot { ToolSnapshot(tool: .codex, usage: PreviewStates.codexUsage) }

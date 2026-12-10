@@ -11,7 +11,7 @@ import WiggleroomWindows
 // 620-point window, so 68 points were cut off each side.
 
 @MainActor
-@Suite(.serialized) struct WindowLayoutTests {
+@Suite(.serialized, .noVisibleWindows) struct WindowLayoutTests {
     nonisolated static let schemes = [false, true]   // light, dark
 
     @Test(arguments: schemes, [false, true])
@@ -124,7 +124,7 @@ import WiggleroomWindows
 
 // 0.3: Grok as the third tool in the popover and in Settings > Tools.
 @MainActor
-@Suite(.serialized) struct GrokLayoutTests {
+@Suite(.serialized, .noVisibleWindows) struct GrokLayoutTests {
     nonisolated static let schemes = [false, true]   // light, dark
 
     func popover(_ model: PreviewWindowModel, dark: Bool) -> WindowHarness.Result {
