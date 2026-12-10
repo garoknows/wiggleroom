@@ -16,12 +16,13 @@ struct WiggleroomWidgetBundle: WidgetBundle {
 
 /// The widget's one setting, "Tool" (right-click the widget, Edit Widget).
 enum ToolOption: String, AppEnum {
-    case claudeCode, codex, all
+    case claudeCode, codex, grok, all
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tool"
     static let caseDisplayRepresentations: [ToolOption: DisplayRepresentation] = [
         .claudeCode: "Claude Code",
         .codex: "Codex",
+        .grok: "Grok",
         .all: "All tools",
     ]
 
@@ -29,6 +30,7 @@ enum ToolOption: String, AppEnum {
         switch self {
         case .claudeCode: .claudeCode
         case .codex: .codex
+        case .grok: .grok
         case .all: .all
         }
     }

@@ -214,6 +214,36 @@ import WiggleroomWindows
     }
 }
 
+/// 0.3.0 (left from the Phase 1 review): whenever a row says "Click Check Again", the row has a
+/// Check Again button, and it fits next to Disconnect.
+@MainActor
+@Suite(.serialized, .noVisibleWindows) struct CheckAgainTests {
+    @Test(arguments: [false, true], [false, true])
+    func aRowThatSaysCheckAgainHasThatButton(dark: Bool, legacyScrollers: Bool) {
+        let words = "Connected, but not watching. Click Check Again."
+        #expect(CodexStatusText.text(connected: true, installed: true, status: .ok, watching: false, hasNumbers: true) == words)
+        #expect(GrokStatusText.text(connected: true, installed: true, status: .ok, watching: false, hasNumbers: true) == words)
+        let lost = PreviewStates.threeTools()
+        lost.codexWatching = false; lost.codexStatusText = words
+        lost.grokWatching = false; lost.grokStatusText = words
+        let r = WindowHarness.window(SettingsView(model: lost, openSetup: {}), dark: dark, legacyScrollers: legacyScrollers)
+        #expect(WindowHarness.overflows(r).isEmpty, "Settings (not watching): \(WindowHarness.overflows(r))")
+        for tool in ["Codex", "Grok"] {
+            let button = r.frames["settings: \(tool) check again"]
+            #expect(button != nil, "the \(tool) row says Click Check Again but has no such button")
+            if let button { #expect(button.width > 40 && button.maxX <= r.visibleWidth + 0.5) }
+        }
+        // Watching as usual: only Disconnect.
+        let fine = WindowHarness.window(SettingsView(model: PreviewStates.threeTools(), openSetup: {}), dark: dark, legacyScrollers: legacyScrollers)
+        #expect(fine.frames["settings: Codex check again"] == nil && fine.frames["settings: Grok check again"] == nil)
+        // Not installed: the row's one button is Check Again, as before.
+        let missing = PreviewStates.threeTools(grok: nil)
+        missing.grokConnected = false; missing.grokInstalled = false; missing.grokStatusText = GrokStatusText.notFound
+        let m = WindowHarness.window(SettingsView(model: missing, openSetup: {}), dark: dark, legacyScrollers: legacyScrollers)
+        #expect(m.frames["settings: Grok check again"] != nil)
+    }
+}
+
 /// The height the popover's cards need, built here from the model's tools and not through
 /// `PopoverCards`, so a wrong or extra block in the popover shows up as a difference.
 @MainActor func naturalCardHeight(_ model: PreviewWindowModel) -> CGFloat {

@@ -51,11 +51,15 @@ public struct SettingsView<Model: WindowModel>: View {
                     Divider()
                     ToolRow("Codex") {
                         if model.codexConnected {
+                            // The row's words say "Click Check Again" when the watcher stopped: give it that button.
+                            if model.codexStatusText.contains("Check Again") {
+                                Button("Check Again") { model.checkCodexAgain() }.layoutProbe("settings: Codex check again")
+                            }
                             Button("Disconnect") { model.disconnectCodex() }
                         } else if model.codexInstalled {
                             Button("Connect") { model.connectCodex() }.buttonStyle(.borderedProminent)
                         } else {
-                            Button("Check Again") { model.checkCodexAgain() }
+                            Button("Check Again") { model.checkCodexAgain() }.layoutProbe("settings: Codex check again")
                         }
                     } status: {
                         Label(model.codexStatusText, systemImage: codexSymbol)
@@ -70,11 +74,14 @@ public struct SettingsView<Model: WindowModel>: View {
                     Divider()
                     ToolRow("Grok") {
                         if model.grokConnected {
+                            if model.grokStatusText.contains("Check Again") {
+                                Button("Check Again") { model.checkGrokAgain() }.layoutProbe("settings: Grok check again")
+                            }
                             Button("Disconnect") { model.disconnectGrok() }
                         } else if model.grokInstalled {
                             Button("Connect") { model.connectGrok() }.buttonStyle(.borderedProminent)
                         } else {
-                            Button("Check Again") { model.checkGrokAgain() }
+                            Button("Check Again") { model.checkGrokAgain() }.layoutProbe("settings: Grok check again")
                         }
                     } status: {
                         Label(model.grokStatusText, systemImage: grokSymbol)
@@ -87,7 +94,7 @@ public struct SettingsView<Model: WindowModel>: View {
                     }
                     .layoutProbe("settings: Grok row")
                     Divider()
-                    Text(.init("More tools: Wiggleroom adds a tool when it offers an official way to read its limits. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
+                    Text(.init("More tools: Wiggleroom adds a tool when it can read the tool's limits on your Mac, without your sign-in and without the internet. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
                         .font(.caption).foregroundStyle(.secondary).wrapping()
                 }
 

@@ -27,7 +27,7 @@ public final class PreviewWindowModel: WindowModel {
     @Published public var grokDisplay: UsageDisplay?
     @Published public var grokWatching = true
     public var setupDone = false
-    public let version = "0.1.1 (2)"
+    public let version = "0.3.0 (7)"
 
     public init(connection: ClaudeSettingsEditor.Status = .notConnected(hasOtherStatusLine: false),
                 lastMessage: String? = nil, canShareWithWidget: Bool = true,

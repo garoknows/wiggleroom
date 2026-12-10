@@ -182,13 +182,57 @@ if args.first == "--iconset", args.count == 2 {
                                   groupAvailable: true, context: ctx)
     }
     let afterMidnight = cal.date(from: DateComponents(year: 2027, month: 1, day: 15, hour: 0, minute: 30))!
+    // 0.3.0: three tools in the compact rows. One weekly limit for Grok, like the real cache.
+    func week(_ now: Date, _ percent: Double, resets: TimeInterval, minutes: Double, over: Bool = false) -> UsageSnapshot {
+        UsageSnapshot(updatedAt: now.addingTimeInterval(-minutes * 60), limits: [
+            LimitWindow(id: LimitKind.weekly, usedPercent: percent, outOfRange: over, resetsAt: now.addingTimeInterval(resets), label: "This week", windowMinutes: 10080),
+        ])
+    }
+    func three(now: Date, claude: UsageSnapshot? = nil, codex: UsageSnapshot? = nil, grok: UsageSnapshot? = nil) -> WidgetContent {
+        let ctx = DisplayContext(now: now, timeZone: tz, clock: .twelveHour)
+        return WidgetContent.make(choice: .all, tools: [
+            ToolSnapshot(tool: .claudeCode, usage: claude ?? SampleData.snapshot(now: now, timeZone: tz, age: 4 * 60)),
+            ToolSnapshot(tool: .codex, usage: codex ?? week(now, 64, resets: 4 * 86400, minutes: 2)),
+            ToolSnapshot(tool: .grok, usage: grok ?? week(now, 27, resets: 3 * 86400 + 5 * 3600, minutes: 6)),
+        ], groupAvailable: true, context: ctx)
+    }
+    let n = PreviewStates.now
     return [
+        ("all-tools-three", three(now: n)),
+        ("all-tools-three-grok-highest", three(now: n, grok: week(n, 91.2, resets: 3 * 86400 + 5 * 3600, minutes: 6))),
+        ("all-tools-three-grok-70min", three(now: n, grok: week(n, 27, resets: 3 * 86400 + 5 * 3600, minutes: 70))),
+        ("all-tools-three-two-old", three(now: n, codex: week(n, 64, resets: 4 * 86400, minutes: 70), grok: week(n, 27, resets: 3 * 86400, minutes: 3 * 1440 + 30))),
+        ("all-tools-three-reset-passed", three(now: n, grok: week(n, 88, resets: -3 * 3600, minutes: 200))),
+        ("all-tools-three-over-100-week-away", three(now: n, claude: week(n, 140, resets: 7 * 86400, minutes: 2, over: true),
+                                                     codex: week(n, 130, resets: 7 * 86400, minutes: 2, over: true), grok: week(n, 120, resets: 7 * 86400, minutes: 2, over: true))),
+        ("all-tools-three-longest-dates", three(now: afterMidnight, claude: SampleData.snapshot(now: afterMidnight, timeZone: tz, age: 32 * 60),
+                                                codex: week(afterMidnight, 64, resets: 4 * 86400, minutes: 8 * 1440 + 32), grok: week(afterMidnight, 27, resets: 2 * 86400, minutes: 9 * 1440 + 47))),
         ("all-tools-both-fresh", all(now: PreviewStates.now, claudeMinutes: 4, codexMinutes: 2)),
         ("all-tools-codex-70min", all(now: PreviewStates.now, claudeMinutes: 2, codexMinutes: 70)),
         ("all-tools-codex-3days", all(now: PreviewStates.now, claudeMinutes: 2, codexMinutes: 3 * 1440 + 30)),
         ("all-tools-both-stale", all(now: PreviewStates.now, claudeMinutes: 120, codexMinutes: 180)),
         ("all-tools-longest-dates", all(now: afterMidnight, claudeMinutes: 32, codexMinutes: 8 * 1440 + 32)),
     ]
+}
+
+// `render-docs --widgets <folder>` renders every widget state, light and dark, for checking by eye.
+if args.first == "--widgets", args.count == 2 {
+    let dir = URL(fileURLWithPath: args[1], isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    MainActor.assumeIsolated {
+        for (scheme, sname) in [(ColorScheme.light, "light"), (.dark, "dark")] {
+            for (state, content) in oldToolWidgetStates() {
+                for (layout, lname) in [(CardLayout.small, "small"), (.medium, "medium")] {
+                    let r = ImageRenderer(content: widget(content, layout, scheme).environment(\.colorScheme, scheme))
+                    r.scale = 2
+                    guard let cg = r.cgImage, let data = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { print("FAILED \(state)"); continue }
+                    try! data.write(to: dir.appendingPathComponent("widget-\(lname)-\(state)-\(sname).png"))
+                    print("wrote widget-\(lname)-\(state)-\(sname).png")
+                }
+            }
+        }
+    }
+    exit(0)
 }
 
 // `render-docs --popovers <folder>` renders only the popover states, light and dark.
@@ -261,6 +305,7 @@ let weeklyOnly: UsageDisplay = {
 
 func claude(_ d: UsageDisplay) -> WidgetContent { .tool(ToolDisplay(tool: .claudeCode, display: d)) }
 let codexTool = ToolDisplay(tool: .codex, display: display(PreviewStates.codexUsage))
+let grokTool = ToolDisplay(tool: .grok, display: display(PreviewStates.grokUsage))
 let states: [(String, WidgetContent)] = [
     ("normal", claude(normal)), ("stale", claude(stale)), ("very-stale", claude(veryStale)),
     ("reset-passed", claude(resetPassed)), ("warning", claude(warning)), ("critical", claude(critical)),
@@ -268,6 +313,9 @@ let states: [(String, WidgetContent)] = [
     // 0.2: Codex, and All tools (Codex at 64% is closest to a limit, so it comes first).
     ("codex", .tool(codexTool)), ("codex-waiting", .waiting(.codex)),
     ("all-tools", .all(ToolDisplay.closestFirst([ToolDisplay(tool: .claudeCode, display: normal), codexTool]))),
+    // 0.3: Grok, and All tools with three tools (compact rows).
+    ("grok", .tool(grokTool)), ("grok-waiting", .waiting(.grok)),
+    ("all-tools-three", .all(ToolDisplay.closestFirst([ToolDisplay(tool: .claudeCode, display: normal), codexTool, grokTool]))),
 ]
 
 MainActor.assumeIsolated {

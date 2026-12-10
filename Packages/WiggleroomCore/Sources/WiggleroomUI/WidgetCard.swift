@@ -3,12 +3,13 @@ import SwiftUI
 
 /// Which tool a widget shows (the widget's "Tool" setting).
 public enum WidgetTool: String, CaseIterable, Sendable {
-    case claudeCode, codex, all
+    case claudeCode, codex, grok, all
 
     public var tool: Tool? {
         switch self {
         case .claudeCode: .claudeCode
         case .codex: .codex
+        case .grok: .grok
         case .all: nil
         }
     }
@@ -69,9 +70,10 @@ public struct WidgetCard: View {
                     AllToolsRows(tools: tools, palette: p)
                 }
             case .waiting(let tool):
-                if tool == .codex {
-                    WaitingCard(layout: layout, palette: p, title: "Codex",
-                                text: layout == .small ? "Connect Codex in Wiggleroom's Settings." : "Open Wiggleroom, go to Settings, Tools, and click Connect next to Codex. Your numbers appear after Codex's next reply.")
+                // Codex and Grok say how to connect them; Claude Code (and All tools with
+                // nothing connected) shows the setup steps.
+                if let tool, let text = tool.widgetWaitingText(small: layout == .small) {
+                    WaitingCard(layout: layout, palette: p, title: tool.displayName, text: text)
                 } else {
                     EmptyCard(layout: layout, palette: p)
                 }
@@ -109,15 +111,27 @@ struct AllToolsRows: View {
     }
 
     /// The widget: the rows, then one "As of" line (`AllToolsAsOfLine`).
+    /// Two tools get 0.2.3's rows, with the reset time on a line of its own. Three tools get
+    /// compact rows (0.3.0), with the reset time next to the tool's name, because three of the
+    /// roomier rows need about 171 of the medium widget's 138 points.
     private var widgetBody: some View {
         let entries = tools.prefix(3).flatMap { t in (t.display.primary.map { [$0] } ?? []).map { Entry(tool: t, row: $0) } }
-        return VStack(alignment: .leading, spacing: 10) {
+        let compact = entries.count >= 3
+        return VStack(alignment: .leading, spacing: compact ? 9 : 10) {
             ForEach(entries) { e in
-                LimitRowView(row: Self.titled(e.row, e.tool), palette: palette, live: live,
-                             dimmed: e.tool.display.freshness == .veryStale, window: e.row.title)
+                Group {
+                    if compact {
+                        CompactToolRow(tool: e.tool, row: e.row, palette: palette)
+                    } else {
+                        LimitRowView(row: Self.titled(e.row, e.tool), palette: palette, live: live,
+                                     dimmed: e.tool.display.freshness == .veryStale, window: e.row.title)
+                    }
+                }
+                .layoutProbe("widget: row \(e.tool.tool.rawValue)")
             }
             Spacer(minLength: 0)
             AllToolsAsOfLine(tools: Array(tools.prefix(3)))
+                .layoutProbe("widget: as of")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -180,6 +194,57 @@ struct AllToolsRows: View {
         row.title = t.tool.displayName
         row.resetText = "\(window) · \(row.resetTextShort.replacingOccurrences(of: "Resets ", with: "resets "))"
         return row
+    }
+}
+
+/// One tool in the medium widget's three-tool view: "Codex  This week · resets Mon 1:00 AM  64% used"
+/// on one line, the bar below. The name and the percent are always whole; the reset text uses
+/// the longest version that fits between them, so nothing is ever cut off.
+struct CompactToolRow: View {
+    let tool: ToolDisplay
+    let row: LimitRow
+    let palette: Palette
+
+    /// The reset text from longest to shortest: "This week · resets Mon 1:00 AM",
+    /// "resets Mon 1:00 AM", "Mon 1:00 AM".
+    static func resetTexts(_ row: LimitRow, _ tool: ToolDisplay) -> [String] {
+        let full = AllToolsRows.titled(row, tool).resetText
+        let short = row.resetTextShort.replacingOccurrences(of: "Resets ", with: "resets ")
+        let bare = short.replacingOccurrences(of: "resets ", with: "")
+        var out: [String] = []
+        for text in [full, short, bare] where !out.contains(text) { out.append(text) }
+        return out
+    }
+
+    var body: some View {
+        let name = tool.tool.rawValue
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(tool.tool.displayName).font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1).fixedSize()
+                    .layoutProbe("widget: row part name \(name)")
+                ViewThatFits(in: .horizontal) {
+                    ForEach(Self.resetTexts(row, tool), id: \.self) { text in
+                        Text(text).lineLimit(1).fixedSize()
+                            .layoutProbe("widget: row part reset \(name)")
+                    }
+                    // Narrower than every version: the name and the percent alone.
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(palette.secondary)
+                Spacer(minLength: 0)
+                Text(row.percentText)
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(palette.secondary)
+                    .lineLimit(1).fixedSize()
+                    .layoutProbe("widget: row part percent \(name)")
+            }
+            UsageBar(fraction: row.usedPercent / 100, color: palette.fill(row.level), track: palette.track, height: 7)
+                .opacity(tool.display.freshness == .veryStale ? 0.45 : 1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(tool.tool.displayName): \(row.percentText). \(row.title). \(row.resetText).")
     }
 }
 
