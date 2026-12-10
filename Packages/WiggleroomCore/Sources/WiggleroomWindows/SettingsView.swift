@@ -196,7 +196,7 @@ public struct SettingsView<Model: WindowModel>: View {
                         Button("Quit Wiggleroom") { model.quit() }
                     }
                     .layoutProbe("settings: Quit row")
-                    Text("An independent open-source project. Not made by or affiliated with Anthropic.")
+                    Text("An independent open-source project. Not made by or affiliated with Anthropic, OpenAI or xAI.")
                         .font(.caption).foregroundStyle(.secondary)
                         .wrapping()
                 }
