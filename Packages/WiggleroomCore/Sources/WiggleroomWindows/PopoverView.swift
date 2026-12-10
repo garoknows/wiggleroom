@@ -48,6 +48,7 @@ public struct PopoverCards<Model: WindowModel>: View {
     /// Which mark has the keyboard focus. Only the Tab key should put it on one (0.3.0).
     @FocusState private var markFocus: MenuBarChoice?
     @Environment(\.layoutRecorder) private var recorder
+    @State private var anchor = WindowAnchor()
 
     public init(model: Model) {
         self.model = model
@@ -64,7 +65,7 @@ public struct PopoverCards<Model: WindowModel>: View {
             model.menuBarChoice = choice
             // A click with the pointer never leaves a focus ring behind. A pick from the
             // keyboard keeps the focus where it is, so the next key press still works.
-            if PopoverFocus.isPointer(PopoverFocus.currentEvent()) { markFocus = nil }
+            if PopoverFocus.isPointer(PopoverFocus.currentEvent()), !PopoverFocus.giveBack(in: anchor.window) { markFocus = nil }
         }, focus: $markFocus)
     }
 
@@ -87,6 +88,17 @@ public struct PopoverCards<Model: WindowModel>: View {
                     .layoutProbe("popover: not connected note")
             }
         }
-        .onChange(of: markFocus) { _, now in recorder?.recordFocus(now?.rawValue) }
+        .background(WindowAnchorView(anchor: anchor).frame(width: 0, height: 0).accessibilityHidden(true))
+        .onChange(of: markFocus) { _, now in
+            // Only the keyboard may put the focus (and its ring) on a mark. macOS hands it to the
+            // first control by itself when the popover opens, sometimes a moment later: give it back.
+            if now != nil, !PopoverFocus.isKeyboard(PopoverFocus.currentEvent()) {
+                // (Through the window when it is known, so Tab keeps its starting place.)
+                if !PopoverFocus.giveBack(in: anchor.window) { markFocus = nil }
+                recorder?.recordFocus(nil)
+            } else {
+                recorder?.recordFocus(now?.rawValue)
+            }
+        }
     }
 }

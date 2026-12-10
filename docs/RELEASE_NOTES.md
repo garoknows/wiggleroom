@@ -1,27 +1,31 @@
-# Wiggleroom 0.2.3
+# Wiggleroom 0.3.0
 
-**An honest "As of" in the medium widget's All tools view.** In 0.2.2, a tool you hadn't used lately made the whole widget's "As of" line turn amber. The widget now uses the same rule as the menu bar popover.
+**Grok joins Claude Code and Codex, and the menu bar shows the tool you pick.**
 
-- **One line, two times when needed:** "As of 9:29 PM · Codex 8:21 PM". The first time covers the tools whose numbers are up to date; a tool whose numbers are older (amber after 30 minutes) follows with its own name and time, in amber.
-- **Never fresher than the numbers:** when both tools are about as old as each other, the line shows the older of their times.
-- **Never cut off:** with very old dates, the older tool's part gets shorter ("Codex Jan 6", then "Codex") instead of being cut off.
-- The small widget, the one-tool widgets and the popover are unchanged.
+- **Grok:** connect it in Settings > Tools. Wiggleroom shows your Grok plan's weekly limit, the one Grok Bot, Grok Build and the Grok apps share, in the widgets, the menu bar and alerts.
+  - The numbers come from one small usage file the Grok Bot app keeps on your Mac. Wiggleroom reads only your weekly percent, its reset time and the time of the reading. No sign-in, no grok.com, no network.
+  - xAI doesn't document that file, so a Grok Bot update can stop it working. Wiggleroom then says "needs an update" and keeps your last good numbers. It never guesses.
+- **Pick the menu bar's tool in one click:** open the menu bar item and click a tool's row (or the round mark in front of it). The row gets a checkmark and moves to the top. "Highest of my tools" switches back to automatic.
+- **The tool you pick always wins:** while it has no numbers, the menu bar shows an empty gauge and a dash, and the tooltip says why. It never shows another tool's percent.
+- **Widgets:** the Tool setting has Grok, and All tools fits three tools in the medium widget, in compact rows. With two tools the widget looks as before.
+- **Settings:** "Menu bar shows" lists every tool and marks the ones that aren't connected. A tool row that asks you to click Check Again now has that button.
 
-To update with Homebrew: `brew upgrade --cask wiggleroom`. Or quit Wiggleroom from its menu and replace it in Applications with the new version. You don't need to connect Claude Code or Codex again.
+To update with Homebrew: `brew upgrade --cask wiggleroom`. Or quit Wiggleroom from its menu and replace it in Applications with the new version. You don't need to connect Claude Code or Codex again. Grok is new: connect it in Settings > Tools.
 
 Wiggleroom has been tested automatically but not yet on many Macs. Please report anything odd at github.com/garoknows/wiggleroom/issues.
 
 ## What's in it
 
-- Small and medium widgets, for Claude Code, Codex or All tools: weekly limits, and the 5-hour limits when your plan has them. Light and dark mode.
+- Small and medium widgets, for Claude Code, Codex, Grok or All tools: weekly limits, and the 5-hour limits when your plan has them. Light and dark mode.
 - "As of" time that turns amber after 30 minutes; bars dim after 6 hours; a limit whose reset time has passed says so instead of guessing.
-- A Tools section in Settings. Claude Code: your settings are backed up first, and your existing status line keeps working exactly as before. Codex: nothing in Codex changes.
+- A Tools section in Settings. Claude Code: your settings are backed up first, and your existing status line keeps working exactly as before. Codex and Grok: nothing in them changes.
 - Optional alerts when a tool passes 90% (or 75%) of a limit.
-- Optional menu bar item. Click it for every tool's limits, in a compact view when you use both tools.
-- "Delete all Wiggleroom data" in Settings (covers Codex too, and never touches Codex's own folder).
+- Optional menu bar item for the highest of your tools or the one you pick. Click it for every tool's limits, in a compact view when you use more than one.
+- "Delete all Wiggleroom data" in Settings (covers Codex and Grok too, and never touches their own folders).
 
 ## Changelog
 
+- **0.3.0:** Added Grok (from Grok Bot's usage file on your Mac), picking the menu bar's tool from the popover, the rule that a picked tool never shows another tool's percent, Grok in the widgets and a three-tool All tools view.
 - **0.2.3:** The medium widget's All tools view shows an honest "As of" for each tool, like the popover, so an unused tool no longer turns it amber.
 - **0.2.2:** Replaces the 0.2.1 pre-release. No C or X tag next to the menu bar percent, an honest "As of" for each tool in the popover, and every tool's watcher in Settings' Status section.
 - **0.2.1 (pre-release only, replaced by 0.2.2):** A compact popover when you use both tools, the menu bar's tool always first in it, a footer that names every tool, and dates for resets a week away on today's weekday.
@@ -31,10 +35,10 @@ Wiggleroom has been tested automatically but not yet on many Macs. Please report
 
 ## Privacy
 
-Wiggleroom has no network code. It never reads your Claude or Codex sign-in, tokens or browser cookies. From Codex's session log it keeps only the usage numbers. It keeps only the percent used, the reset times, the limit names and when they were updated.
+Wiggleroom has no network code. It never reads your Claude, Codex or Grok sign-in, tokens or browser cookies. From Codex's session log and Grok Bot's usage file it keeps only the usage numbers. It keeps only the percent used, the reset times, the limit names and when they were updated.
 
 ## Requirements
 
-macOS 14 Sonoma or later, and Claude Code signed in with a Pro, Max or Ultra plan, Codex signed in with ChatGPT, or both. The numbers update each time the tool gets a reply.
+macOS 14 Sonoma or later, and at least one of: Claude Code signed in with a Pro, Max or Ultra plan, Codex signed in with ChatGPT, or the Grok Bot app signed in with a plan that has a weekly limit. Claude Code's and Codex's numbers update each time the tool gets a reply; Grok's update when Grok Bot updates its own usage view.
 
-Wiggleroom is an independent project, not affiliated with Anthropic or OpenAI.
+Wiggleroom is an independent project, not affiliated with Anthropic, OpenAI or xAI.

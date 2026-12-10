@@ -26,15 +26,15 @@ public enum Tool: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// What a widget set to this tool says while the tool has no numbers: how to connect it.
+    /// What a widget set to this tool says while the tool has no numbers. The widget can't tell
+    /// "not connected" from "connected, but no numbers yet", so the words are true for both.
     /// Nil for Claude Code, whose widget shows the setup steps instead.
     public func widgetWaitingText(small: Bool) -> String? {
         switch self {
         case .claudeCode: nil
-        case .codex: small ? "Connect Codex in Wiggleroom's Settings."
-            : "Open Wiggleroom, go to Settings, Tools, and click Connect next to Codex. Your numbers appear after Codex's next reply."
-        case .grok: small ? "Connect Grok in Wiggleroom's Settings."
-            : "Open Wiggleroom, go to Settings, Tools, and click Connect next to Grok. Your numbers appear the next time Grok Bot updates your usage."
+        case .codex, .grok:
+            small ? "No numbers from \(displayName) yet. See Tools in Wiggleroom's Settings."
+                : "No numbers from \(displayName) yet. Open Wiggleroom, go to Settings, Tools, and look at the \(displayName) row: connect it there, or read what it is waiting for."
         }
     }
 }

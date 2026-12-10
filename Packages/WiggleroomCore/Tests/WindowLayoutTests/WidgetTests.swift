@@ -36,14 +36,18 @@ import WiggleroomWindows
         for small in [true, false] {
             let text = Tool.grok.widgetWaitingText(small: small) ?? ""
             #expect(text.contains("Grok") && text.contains("Settings"), "the Grok waiting card says: \(text)")
+            // From the review: the widget can't tell "not connected" from "connected, no numbers
+            // yet" (or "no plan limit"), so its words must be true in both: it never just says "Connect".
+            for tool in [Tool.codex, .grok] {
+                let words = tool.widgetWaitingText(small: small) ?? ""
+                #expect(words.hasPrefix("No numbers from \(tool.displayName) yet."), "\(tool) waiting card: \(words)")
+                #expect(!words.hasPrefix("Connect") && !words.contains("click Connect next to"), "\(tool) waiting card tells a connected user to connect: \(words)")
+            }
             #expect(!text.contains("Codex") && !text.contains("Claude"))
             #expect((Tool.codex.widgetWaitingText(small: small) ?? "").contains("Codex"))
             // Claude Code's widget shows the setup steps instead.
             #expect(Tool.claudeCode.widgetWaitingText(small: small) == nil)
         }
-        // 0.2's Codex words are unchanged.
-        #expect(Tool.codex.widgetWaitingText(small: true) == "Connect Codex in Wiggleroom's Settings.")
-        #expect(Tool.codex.widgetWaitingText(small: false) == "Open Wiggleroom, go to Settings, Tools, and click Connect next to Codex. Your numbers appear after Codex's next reply.")
     }
 
     /// All tools with three tools: all three, closest to a limit first.
@@ -121,6 +125,8 @@ import WiggleroomWindows
             }
             #expect(r.frames.keys.filter { $0.hasPrefix("widget: row part name ") }.count == 3, "\(name): every row shows its tool's name")
             #expect(r.frames.keys.filter { $0.hasPrefix("widget: row part percent ") }.count == 3, "\(name): every row shows its percent")
+            // From the review: and its reset time, in whichever version fits. (The empty fallback has no probe.)
+            #expect(r.frames.keys.filter { $0.hasPrefix("widget: row part reset ") }.count == 3, "\(name): every row shows a reset time: \(r.frames.keys.sorted())")
         }
     }
 

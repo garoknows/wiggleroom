@@ -1,12 +1,12 @@
 # The Homebrew cask, published in garoknows/homebrew-tap (brew install --cask garoknows/tap/wiggleroom).
 # scripts/update-cask.sh fills in the version and sha256 from a release; copy the result to the tap.
 cask "wiggleroom" do
-  version "0.2.3"
+  version "0.3.0"
   sha256 "1513127104715dcd31044345a50cd0ee4d3eca89331cacf32a04c0f3d3d27b21"
 
   url "https://github.com/garoknows/wiggleroom/releases/download/v#{version}/Wiggleroom-#{version}.dmg"
   name "Wiggleroom"
-  desc "Claude Code and Codex plan limits in Notification Center"
+  desc "Claude Code, Codex and Grok plan limits in Notification Center"
   homepage "https://garoknows.github.io/wiggleroom/"
 
   livecheck do

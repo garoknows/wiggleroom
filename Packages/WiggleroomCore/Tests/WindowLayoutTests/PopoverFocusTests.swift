@@ -15,6 +15,10 @@ import WiggleroomWindows
 /// A focus ring can't be drawn into an offscreen picture, so these tests read which mark has
 /// the keyboard focus instead: the ring is drawn on the mark that has it, and on no other.
 /// Everything happens in a window that is never shown.
+///
+/// Where they really run: only in a run with no screen (the direct runner in a sandboxed shell).
+/// With a screen, on the build Mac and on CI, a window that isn't shown can't take the keyboard
+/// focus, so each test prints a NOTE and checks nothing there. The real ring is a real-Mac check.
 @MainActor
 @Suite(.serialized, .noVisibleWindows) struct PopoverFocusTests {
     /// Like the popover's own window, this one may take the keyboard (a plain window with no
@@ -54,18 +58,60 @@ import WiggleroomWindows
         /// the last, so this puts the focus on the last button (Quit Wiggleroom) and moves on by
         /// one. (SwiftUI only builds its keyboard stops for the marks once the focus moves, so
         /// they can't be picked out directly.) False when this run has no control to start from.
-        func macOSGivesTheFocusToTheFirstControl() -> Bool {
+        /// While it happens, the app's last handled event is the click that opened the popover.
+        @discardableResult func macOSGivesTheFocusToTheFirstControl() -> Bool {
+            afterTheOpeningClick {
+                guard let last = Self.keyViews(in: host).last(where: { $0 is NSButton }), window.makeFirstResponder(last) else { return false }
+                settle()
+                window.selectNextKeyView(nil)
+                settle()
+                return true
+            }
+        }
+
+        /// Whether this run can put the keyboard focus on a mark at all, in a window that isn't
+        /// shown: the same walk with a real Tab key as the current event. The tests check this
+        /// first and say so when it fails, so a pass never means "nothing could be focused".
+        /// It leaves the focus on nothing.
+        func canFocusAMark() -> Bool {
             guard let last = Self.keyViews(in: host).last(where: { $0 is NSButton }), window.makeFirstResponder(last) else { return false }
             settle()
-            window.selectNextKeyView(nil)
+            pressTab()
+            let focused = focusedMark != nil
+            window.makeFirstResponder(nil)
             settle()
+            return focused && focusedMark == nil
+        }
+
+        /// The same, but without letting anything else run in between: for a focus that macOS
+        /// hands out a moment after the app's own step has already run.
+        func macOSGivesTheFocusLate() -> Bool {
+            guard let last = Self.keyViews(in: host).last(where: { $0 is NSButton }), window.makeFirstResponder(last) else { return false }
+            window.selectNextKeyView(nil)
             return true
         }
 
-        /// The Tab key, as the window handles it.
+        /// The Tab key, as the window handles it. While it is handled, it is the app's current
+        /// event, as in the real app.
         func pressTab() {
+            let before = PopoverFocus.currentEvent
+            defer { PopoverFocus.currentEvent = before }
+            let tab = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                       context: nil, characters: "\t", charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48)
+            PopoverFocus.currentEvent = { tab }
             window.selectNextKeyView(nil)
             settle()
+        }
+
+        /// Runs `body` as the released app would see it at that moment: the last event handled is
+        /// the click that opened the popover, not a key press.
+        func afterTheOpeningClick<T>(_ body: () -> T) -> T {
+            let before = PopoverFocus.currentEvent
+            defer { PopoverFocus.currentEvent = before }
+            let click = NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            PopoverFocus.currentEvent = { click }
+            return body()
         }
 
         /// The mark that has the keyboard focus (and so the focus ring): "grok", "highest", or nil.
@@ -107,6 +153,24 @@ import WiggleroomWindows
         return all.filter { $0 != "highest" } + all.filter { $0 == "highest" }
     }
 
+    /// The check the other tests lean on: this run can put the keyboard focus on a mark.
+    /// Seen on Dec 9, 2026: it can where there is no screen at all (the direct runner inside a
+    /// sandboxed shell), and it can't under `swift test` in a session with a screen, on the build
+    /// Mac or on CI. So without a screen this test fails if focusing stops working (otherwise
+    /// the focus tests would quietly check nothing), and with a screen it only says so.
+    @Test func thisRunCanFocusAMark() {
+        let o = Opened(threeTools(pinned: nil))
+        defer { o.window.close() }
+        let can = o.canFocusAMark()
+        if NSScreen.main == nil {
+            #expect(can, "this run has no screen but can't give the keyboard focus to a mark, so the focus tests check nothing")
+        } else if can {
+            print("NOTE thisRunCanFocusAMark: this run can focus a mark, so the focus tests really ran.")
+        } else {
+            Self.note("thisRunCanFocusAMark")
+        }
+    }
+
     static func note(_ test: String) {
         print("NOTE \(test): this run can't give the keyboard focus to a control in a window that isn't shown, so nothing was checked here.")
     }
@@ -117,9 +181,10 @@ import WiggleroomWindows
     func openingThePopoverPutsNoFocusRingOnAMark(pinned: Tool?) throws {
         let o = Opened(threeTools(pinned: pinned))
         defer { o.window.close() }
-        guard o.macOSGivesTheFocusToTheFirstControl(), let before = o.focusedMark else { Self.note("openingThePopoverPutsNoFocusRingOnAMark"); return }
-        // The state the bug showed: the top row's mark has the focus before any key is pressed.
-        #expect(before == marks(o).first, "macOS gave the focus to \(before), the top mark is \(marks(o).first ?? "missing")")
+        guard o.canFocusAMark() else { Self.note("openingThePopoverPutsNoFocusRingOnAMark"); return }
+        // What the bug needed: macOS hands the focus to the first control, the top row's mark,
+        // before any key is pressed. (Without the fix, that mark then has the focus: seen failing.)
+        #expect(o.macOSGivesTheFocusToTheFirstControl())
         PopoverFocus.didOpen(o.window)
         o.settle()
         #expect(o.focusedMark == nil, "after the popover opens, \(o.focusedMark ?? "") has the keyboard focus and its ring")
@@ -134,7 +199,8 @@ import WiggleroomWindows
     @Test func theTabKeyStillReachesEveryMark() throws {
         let o = Opened(threeTools(pinned: .grok))
         defer { o.window.close() }
-        guard o.macOSGivesTheFocusToTheFirstControl(), o.focusedMark != nil else { Self.note("theTabKeyStillReachesEveryMark"); return }
+        guard o.canFocusAMark() else { Self.note("theTabKeyStillReachesEveryMark"); return }
+        o.macOSGivesTheFocusToTheFirstControl()
         PopoverFocus.didOpen(o.window)
         o.settle()
         let order = marks(o)
@@ -152,6 +218,51 @@ import WiggleroomWindows
         #expect(o.focusedMark == nil)
         o.pressTab()
         #expect(o.focusedMark == "grok", "after a second opening, Tab went to \(o.focusedMark ?? "nothing")")
+    }
+
+    /// From the review: macOS may hand out the focus a moment after the popover is shown, when
+    /// the app's step has already run and found nothing to clear. A mark only keeps the focus
+    /// when a key press put it there, so that late focus is given back too, whenever it comes.
+    @Test func aFocusThatArrivesAMomentLaterIsClearedToo() throws {
+        let o = Opened(threeTools(pinned: .grok))
+        defer { o.window.close() }
+        // (First make SwiftUI build its keyboard stops, as in the other tests.)
+        guard o.canFocusAMark() else { Self.note("aFocusThatArrivesAMomentLaterIsClearedToo"); return }
+        // The app's step runs with nothing focused, and only then does macOS give the focus.
+        PopoverFocus.didOpen(o.window)
+        o.settle()
+        o.afterTheOpeningClick {
+            #expect(o.macOSGivesTheFocusLate())
+            o.settle()
+        }
+        #expect(o.focusedMark == nil, "a focus that arrived after the step ran is still on \(o.focusedMark ?? "")")
+        // The late look happens once: a Tab pressed afterwards keeps its focus.
+        o.pressTab()
+        o.settle()
+        #expect(o.focusedMark == "grok", "Tab after the late look went to \(o.focusedMark ?? "nothing")")
+    }
+
+    /// From the review: Tab starts at the top mark of the popover as it is now, not as it was
+    /// at an earlier opening. Open with Grok on top, pick Codex, open again.
+    @Test func tabStartsAtTheTopMarkAfterTheOrderChanges() throws {
+        let model = threeTools(pinned: .grok)
+        let o = Opened(model)
+        defer { o.window.close() }
+        guard o.canFocusAMark() else { Self.note("tabStartsAtTheTopMarkAfterTheOrderChanges"); return }
+        o.macOSGivesTheFocusToTheFirstControl()
+        PopoverFocus.didOpen(o.window)
+        o.settle()
+        o.pressTab()
+        #expect(o.focusedMark == "grok")
+        _ = o.window.makeFirstResponder(nil)
+        model.menuBarChoice = .tool(.codex)
+        o.settle()
+        #expect(o.macOSGivesTheFocusToTheFirstControl())
+        PopoverFocus.didOpen(o.window)
+        o.settle()
+        #expect(o.focusedMark == nil)
+        o.pressTab()
+        #expect(o.focusedMark == "codex", "after the order changed, Tab went to \(o.focusedMark ?? "nothing")")
     }
 
     /// The step is safe when macOS gave the focus to nothing (Keyboard navigation off), and
@@ -177,7 +288,8 @@ import WiggleroomWindows
         }
         let o = Opened(threeTools(pinned: nil))
         defer { o.window.close() }
-        guard o.macOSGivesTheFocusToTheFirstControl(), o.focusedMark != nil else { Self.note("aClickWithThePointerLeavesNoFocusRing"); return }
+        guard o.canFocusAMark() else { Self.note("aClickWithThePointerLeavesNoFocusRing"); return }
+        o.macOSGivesTheFocusToTheFirstControl()
         PopoverFocus.didOpen(o.window)
         o.settle()
         // The keyboard puts the focus on the top mark (Codex, the highest tool).
@@ -200,18 +312,23 @@ import WiggleroomWindows
     /// Only a click with the pointer takes the focus away. A key press, or no event at all
     /// (VoiceOver pressing the mark), leaves it where the user put it.
     @Test func onlyAPointerClickCounts() throws {
-        func mouse(_ type: NSEvent.EventType) throws -> NSEvent {
-            try #require(NSEvent.mouseEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        func mouse(_ type: NSEvent.EventType, at time: TimeInterval) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: .zero, modifierFlags: [], timestamp: time, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         }
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp, .rightMouseUp, .otherMouseUp] {
-            #expect(PopoverFocus.isPointer(try mouse(type)), "\(type.rawValue) is a click with the pointer")
+            #expect(PopoverFocus.isPointer(try mouse(type, at: 500), now: 500.02), "\(type.rawValue) is a click with the pointer")
         }
+        // From the review: the app's "current event" is the last one it handled, so an old click
+        // is still there when VoiceOver presses a mark later. Only a click from this moment counts.
+        #expect(!PopoverFocus.isPointer(try mouse(.leftMouseUp, at: 500), now: 512), "a click from 12 seconds ago is not this press")
+        #expect(PopoverFocus.isPointer(try mouse(.leftMouseUp, at: 500), now: 500.9))
+        #expect(PopoverFocus.recentClick > 0.5 && PopoverFocus.recentClick <= 2)
         for (name, characters, code) in [("Space", " ", UInt16(49)), ("Return", "\r", 36), ("Tab", "\t", 48)] {
             let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                                                     characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-            #expect(!PopoverFocus.isPointer(key), "\(name) is a key press, not a click")
+            #expect(!PopoverFocus.isPointer(key, now: 0), "\(name) is a key press, not a click")
         }
-        #expect(!PopoverFocus.isPointer(nil))
+        #expect(!PopoverFocus.isPointer(nil, now: 0))
     }
 
     /// A pick made while a key press is being handled keeps the focus on the mark, so a keyboard
@@ -226,7 +343,8 @@ import WiggleroomWindows
         }
         let o = Opened(threeTools(pinned: nil))
         defer { o.window.close() }
-        guard o.macOSGivesTheFocusToTheFirstControl(), o.focusedMark != nil else { Self.note("pickingFromTheKeyboardKeepsTheFocus"); return }
+        guard o.canFocusAMark() else { Self.note("pickingFromTheKeyboardKeepsTheFocus"); return }
+        o.macOSGivesTheFocusToTheFirstControl()
         PopoverFocus.didOpen(o.window)
         o.settle()
         o.pressTab()
