@@ -235,6 +235,13 @@ extension MenuBarChoice {
         }
     }
 
+    /// The popover's one-line note when the pinned tool isn't connected (so it has no row to
+    /// carry the checkmark, and the menu bar shows a dash). Nil in every other case.
+    public func notConnectedNote(connected: [Tool]) -> String? {
+        guard let tool, !connected.contains(tool) else { return nil }
+        return "The menu bar is set to \(tool.displayName), which isn't connected."
+    }
+
     /// What VoiceOver says for the mark on a tool's row in the popover.
     public static func pickLabel(tool: Tool, selected: Bool) -> String {
         selected ? "Shown in the menu bar" : "Show \(tool.displayName) in the menu bar"

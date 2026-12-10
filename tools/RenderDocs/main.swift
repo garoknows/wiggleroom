@@ -32,7 +32,7 @@ if args.first == "--iconset", args.count == 2 {
 
 /// The windows and the popover as the app opens them (WindowFactory), at their real size, drawn
 /// by AppKit. Lesson 26: each picture is checked by eye; the layout tests check the numbers.
-@MainActor func renderWindows(to dir: URL, all: Bool, popoversOnly: Bool = false) {
+@MainActor func renderWindows(to dir: URL, all: Bool, popoversOnly: Bool = false, settingsToo: Bool = false) {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     func write(_ rep: NSBitmapImageRep?, _ name: String) {
         guard let data = WindowHarness.png(rep) else { print("FAILED \(name)"); return }
@@ -48,7 +48,13 @@ if args.first == "--iconset", args.count == 2 {
             if all { write(r.fullImage, "window-setup-\(state)-\(sname)-full") }
         }
         guard all else { continue }
-        for (state, model) in popoversOnly ? [] : models {
+        // 0.3: Settings with three tools, and "Menu bar shows" on a tool that isn't connected.
+        let settingsThree = PreviewStates.threeTools()
+        let settingsPinned = PreviewStates.threeTools(); settingsPinned.menuBarChoice = .tool(.grok)
+        let settingsGone = PreviewStates.threeTools(); settingsGone.grokConnected = false
+        settingsGone.grokStatusText = "Not connected"; settingsGone.menuBarChoice = .tool(.grok)
+        let settingsStates = models + [("three-tools", settingsThree), ("three-tools-grok-pinned", settingsPinned), ("grok-pinned-not-connected", settingsGone)]
+        for (state, model) in popoversOnly && !settingsToo ? [] : settingsStates {
             let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), title: "Wiggleroom Settings", dark: dark)
             write(r.image, "window-settings-\(state)-\(sname)")
             write(r.fullImage, "window-settings-\(state)-\(sname)-full")
@@ -117,12 +123,27 @@ if args.first == "--iconset", args.count == 2 {
         let threeWarning = three(codex: UsageFormatter.display(codexWarn, context: DisplayContext(now: realNow)), grok: grokDisplay())
         let grokNotWatched = three(codex: liveCodex, grok: grokDisplay()); grokNotWatched.grokWatching = false
         let grokOnly = PreviewWindowModel(display: nil); grokOnly.grokConnected = true; grokOnly.grokDisplay = grokDisplay()
+        // 0.3, the menu bar choice: each tool pinned, a pinned tool that is waiting (top row),
+        // a pinned tool that isn't connected, and one tool pinned on its own.
+        func pinnedTo(_ tool: Tool, _ m: PreviewWindowModel) -> PreviewWindowModel { m.menuBarChoice = .tool(tool); return m }
+        let pinGrok = pinnedTo(.grok, three(codex: liveCodex, grok: grokDisplay()))
+        let pinClaude = pinnedTo(.claudeCode, three(codex: liveCodex, grok: grokDisplay()))
+        let pinCodexWarning = pinnedTo(.codex, three(codex: UsageFormatter.display(codexWarn, context: DisplayContext(now: realNow)), grok: grokDisplay()))
+        let pinGrokWaiting = pinnedTo(.grok, three(codex: liveCodex, grok: nil))
+        let pinGrokOld = pinnedTo(.grok, three(codex: liveCodex, grok: grokDisplay { $0.updatedAt = realNow.addingTimeInterval(-70 * 60) }))
+        let pinGone = pinnedTo(.grok, three(codex: liveCodex, grok: nil)); pinGone.grokConnected = false
+        let pinOne = pinnedTo(.claudeCode, PreviewWindowModel(display: liveBoth))
+        let pinWaitingOnly = pinnedTo(.grok, PreviewWindowModel(display: liveBoth)); pinWaitingOnly.grokConnected = true
+        let pinNothing = pinnedTo(.codex, PreviewWindowModel(display: nil))
         for (state, model) in [("weekly-only", PreviewWindowModel(display: liveWeekly)), ("both-limits", PreviewWindowModel(display: liveBoth)),
                                ("two-tools", two), ("two-tools-warning", twoWarning), ("two-tools-pinned-claude-code", pinned),
                                ("two-tools-codex-not-watched", notWatched), ("two-tools-codex-old", codexOld), ("two-tools-fresh-codex-week", fresh), ("codex-waiting", waiting),
                                ("three-tools", threeTools), ("three-tools-grok-highest", grokHighest), ("three-tools-grok-old", grokOld),
                                ("three-tools-grok-waiting", grokWaiting), ("three-tools-warning", threeWarning),
-                               ("three-tools-grok-not-watched", grokNotWatched), ("grok-only", grokOnly)] {
+                               ("three-tools-grok-not-watched", grokNotWatched), ("grok-only", grokOnly),
+                               ("pinned-grok", pinGrok), ("pinned-claude-code", pinClaude), ("pinned-codex-warning", pinCodexWarning),
+                               ("pinned-grok-waiting", pinGrokWaiting), ("pinned-grok-old", pinGrokOld), ("pinned-grok-not-connected", pinGone),
+                               ("pinned-one-tool", pinOne), ("pinned-grok-waiting-one-other", pinWaitingOnly), ("pinned-codex-nothing-connected", pinNothing)] {
             let r = WindowHarness.popover(PopoverView(model: model, openSettings: {}), dark: dark)
             write(r.image, "popover-\(state)-\(sname)")
         }
@@ -173,6 +194,12 @@ if args.first == "--iconset", args.count == 2 {
 // `render-docs --popovers <folder>` renders only the popover states, light and dark.
 if args.first == "--popovers", args.count == 2 {
     MainActor.assumeIsolated { renderWindows(to: URL(fileURLWithPath: args[1], isDirectory: true), all: true, popoversOnly: true) }
+    exit(0)
+}
+
+// `render-docs --popovers-and-settings <folder>` renders the popover and Settings states only.
+if args.first == "--popovers-and-settings", args.count == 2 {
+    MainActor.assumeIsolated { renderWindows(to: URL(fileURLWithPath: args[1], isDirectory: true), all: true, popoversOnly: true, settingsToo: true) }
     exit(0)
 }
 

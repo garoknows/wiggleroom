@@ -147,7 +147,11 @@ public struct SettingsView<Model: WindowModel>: View {
                         Text("Menu bar shows").wrapping()
                         Spacer(minLength: 8)
                         Picker("Menu bar shows", selection: $model.menuBarChoice) {
-                            ForEach(MenuBarChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                            // Built from the tool list; a tool that isn't connected is greyed
+                            // and says "(not connected)" (0.3).
+                            ForEach(MenuBarChoice.options(connected: model.connectedTools)) { option in
+                                Text(option.title).tag(option.choice).selectionDisabled(!option.enabled)
+                            }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)

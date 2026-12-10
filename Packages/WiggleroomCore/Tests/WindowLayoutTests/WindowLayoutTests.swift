@@ -98,8 +98,7 @@ import WiggleroomWindows
             #expect(WindowHarness.overflows(r).isEmpty, "popover (\(name)): \(WindowHarness.overflows(r))")
             #expect(r.contentSize.width == WindowSizes.popoverWidth)
             // The cards are shown at their natural height, not stretched to fill the popover.
-            let waiting = model.connectedTools.filter { t in !model.toolDisplays.contains { $0.tool == t } }
-            let natural = NSHostingView(rootView: ToolBlocks(tools: model.toolDisplays, waiting: waiting, live: true)
+            let natural = NSHostingView(rootView: PopoverCards(model: model)
                 .frame(width: WindowSizes.popoverWidth - 32).fixedSize(horizontal: false, vertical: true)).fittingSize.height
             let card = r.frames["popover: card"]?.height ?? .infinity
             #expect(card <= natural + 1, "popover (\(name)): the cards are \(card) tall but need only \(natural)")
@@ -136,8 +135,7 @@ import WiggleroomWindows
         let r = popover(model, dark: dark)
         #expect(WindowHarness.overflows(r).isEmpty, "popover (\(name)): \(WindowHarness.overflows(r))")
         #expect(r.contentSize.width == WindowSizes.popoverWidth)
-        let waiting = model.connectedTools.filter { t in !model.toolDisplays.contains { $0.tool == t } }
-        let natural = NSHostingView(rootView: ToolBlocks(tools: model.toolDisplays, waiting: waiting, live: true)
+        let natural = NSHostingView(rootView: PopoverCards(model: model)
             .frame(width: WindowSizes.popoverWidth - 32).fixedSize(horizontal: false, vertical: true)).fittingSize.height
         let card = r.frames["popover: card"]?.height ?? .infinity
         #expect(card <= natural + 1, "popover (\(name)): the cards are \(card) tall but need only \(natural)")

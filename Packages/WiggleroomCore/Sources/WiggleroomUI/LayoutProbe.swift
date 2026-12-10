@@ -7,7 +7,7 @@ import SwiftUI
 public final class LayoutRecorder {
     public private(set) var frames: [String: CGRect] = [:]
     public init() {}
-    func record(_ name: String, _ frame: CGRect) { frames[name] = frame }
+    public func record(_ name: String, _ frame: CGRect) { frames[name] = frame }
 }
 
 private struct LayoutRecorderKey: EnvironmentKey {
@@ -21,11 +21,12 @@ extension EnvironmentValues {
     }
 }
 
-struct LayoutProbe: ViewModifier {
+/// (In WiggleroomUI since 0.3, so the popover's marks can be measured too.)
+public struct LayoutProbe: ViewModifier {
     let name: String?
     @Environment(\.layoutRecorder) private var recorder
 
-    func body(content: Content) -> some View {
+    public func body(content: Content) -> some View {
         if let recorder, let name {
             content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { recorder.record(name, $0) }
         } else {
@@ -37,5 +38,5 @@ struct LayoutProbe: ViewModifier {
 extension View {
     /// Reports this view's laid-out frame (its layout size, not its drawn size) to the
     /// layout recorder, if there is one.
-    func layoutProbe(_ name: String?) -> some View { modifier(LayoutProbe(name: name)) }
+    public func layoutProbe(_ name: String?) -> some View { modifier(LayoutProbe(name: name)) }
 }

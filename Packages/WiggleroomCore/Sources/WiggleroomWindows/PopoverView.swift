@@ -14,21 +14,10 @@ public struct PopoverView<Model: WindowModel>: View {
         self.openSettings = openSettings
     }
 
-    /// Connected tools that have no numbers yet.
-    var waitingTools: [Tool] {
-        model.connectedTools.filter { t in !model.toolDisplays.contains { $0.tool == t } }
-    }
-
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Group {
-                if model.toolDisplays.isEmpty && model.connectedTools.isEmpty {
-                    UsageCard(content: model.cardContent, layout: .popover, live: true)
-                } else {
-                    ToolBlocks(tools: model.menuBarChoice.popoverOrder(model.toolDisplays), waiting: waitingTools, live: true)
-                }
-            }
-            .layoutProbe("popover: card")
+            PopoverCards(model: model)
+                .layoutProbe("popover: card")
             Divider()
             ForEach(model.watcherLines, id: \.text) { line in
                 Label(line.text, systemImage: line.ok ? "dot.radiowaves.left.and.right" : "exclamationmark.triangle")
@@ -48,5 +37,47 @@ public struct PopoverView<Model: WindowModel>: View {
         .fixedSize(horizontal: false, vertical: true)
         .layoutProbe("popover: content")
         .background(Palette(scheme).card)
+    }
+}
+
+/// The popover's cards: every connected tool, the menu bar's tool first, and (with two or more
+/// tools, or a pinned one) the marks that pick the menu bar's tool. The layout tests measure
+/// this same view on its own to check the popover doesn't stretch it.
+public struct PopoverCards<Model: WindowModel>: View {
+    @ObservedObject var model: Model
+
+    public init(model: Model) {
+        self.model = model
+    }
+
+    /// Connected tools that have no numbers yet.
+    var waitingTools: [Tool] {
+        model.connectedTools.filter { t in !model.toolDisplays.contains { $0.tool == t } }
+    }
+
+    /// Picking from the popover sets the model's choice, which the menu bar item follows.
+    public var picker: MenuBarPicker {
+        MenuBarPicker(choice: model.menuBarChoice, select: { model.menuBarChoice = $0 })
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if model.toolDisplays.isEmpty && model.connectedTools.isEmpty {
+                UsageCard(content: model.cardContent, layout: .popover, live: true)
+                // A pinned tool with nothing connected: the pin can still be undone here.
+                if model.menuBarChoice != .highest { HighestOfMyToolsRow(picker: picker) }
+            } else {
+                let plan = model.menuBarChoice.popoverPlan(tools: model.toolDisplays, waiting: waitingTools)
+                ToolBlocks(plan: plan, live: true, picker: plan.showsPicker ? picker : nil)
+            }
+            // The pinned tool isn't connected, so no row has the checkmark: say why the menu bar shows a dash.
+            if let note = model.menuBarChoice.notConnectedNote(connected: model.connectedTools) {
+                Label(note, systemImage: "info.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutProbe("popover: not connected note")
+            }
+        }
     }
 }

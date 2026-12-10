@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WiggleroomUI
 
 /// How the app puts SwiftUI into windows and the popover. The layout tests and the docs renders
 /// call the same functions, so they measure exactly what the app shows.

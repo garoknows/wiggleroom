@@ -101,6 +101,8 @@ struct AllToolsRows: View {
     /// The popover also shows each tool's other limits at 75% or more (`compactRows`); the
     /// medium widget only has room for the weekly rows.
     var popover = false
+    /// The popover's way to pick the menu bar's tool (0.3). Nil in the widget.
+    var picker: MenuBarPicker? = nil
 
     var body: some View {
         if popover { popoverBody } else { widgetBody }
@@ -126,19 +128,38 @@ struct AllToolsRows: View {
         let plan = ToolDisplay.asOfPlan(tools)
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(tools) { t in
-                VStack(alignment: .leading, spacing: 4) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(t.compactRows) { row in
-                            LimitRowView(row: Self.titled(row, t), palette: palette, live: live,
-                                         dimmed: t.display.freshness == .veryStale, window: row.title)
+                PickRow(tool: t.tool, picker: picker, palette: palette) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(t.compactRows) { row in
+                                LimitRowView(row: Self.titled(row, t), palette: palette, live: live,
+                                             dimmed: t.display.freshness == .veryStale, window: row.title)
+                            }
                         }
-                    }
-                    if plan.separate.contains(t.tool) {
-                        AsOfLine(display: t.display, palette: palette, toolName: t.tool.displayName)
+                        if plan.separate.contains(t.tool) {
+                            AsOfLine(display: t.display, palette: palette, toolName: t.tool.displayName)
+                        }
                     }
                 }
             }
-            if let shared = plan.shared { AsOfLine(display: shared, palette: palette) }
+            if let picker {
+                // The "As of" line lines up with the rows' text, and the small "Highest of my
+                // tools" control shares its line, so picking adds no height to the popover.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if let shared = plan.shared { AsOfLine(display: shared, palette: palette) }
+                        Spacer(minLength: 0)
+                        HighestOfMyToolsRow(picker: picker)
+                    }
+                    .padding(.leading, PickMark.gutter)
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let shared = plan.shared { AsOfLine(display: shared, palette: palette).padding(.leading, PickMark.gutter) }
+                        HighestOfMyToolsRow(picker: picker)
+                    }
+                }
+            } else if let shared = plan.shared {
+                AsOfLine(display: shared, palette: palette)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -179,46 +200,159 @@ struct WaitingCard: View {
     }
 }
 
-/// The popover's cards, in the order given (the menu bar's tool first). One tool with numbers
-/// gets its full card under its name. Two or more get the compact rows (0.2.1): each tool's weekly
-/// row, plus any other limit at 75% or more, and one "As of" line. A connected tool without
-/// numbers yet says when they'll come.
-public struct ToolBlocks: View {
-    let tools: [ToolDisplay]
-    let waiting: [Tool]
-    let live: Bool
+/// The popover's way to pick the menu bar's tool: the current choice and what to do with a new one.
+public struct MenuBarPicker {
+    public var choice: MenuBarChoice
+    public var select: (MenuBarChoice) -> Void
+
+    public init(choice: MenuBarChoice, select: @escaping (MenuBarChoice) -> Void) {
+        self.choice = choice
+        self.select = select
+    }
+}
+
+/// The small round mark in front of a row: a checkmark on the menu bar's tool, an empty circle
+/// on the others. Clicking it (or anywhere on its row) makes that tool the menu bar's tool.
+struct PickMark: View {
+    /// The mark's width plus the gap to the row.
+    static let gutter: CGFloat = 20
+
+    let selected: Bool
+    let label: String
+    /// "grok" or "highest": the layout tests find the mark by it.
+    let name: String
+    let palette: Palette
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(selected ? palette.blue : palette.secondary.opacity(0.7))
+                .frame(width: 14, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(label)
+        .layoutProbe("popover: mark \(name)\(selected ? " (selected)" : "")")
+    }
+}
+
+/// One tool's block with its mark in front. Without a picker it is just the block.
+struct PickRow<Content: View>: View {
+    let tool: Tool
+    let picker: MenuBarPicker?
+    let palette: Palette
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if let picker {
+            let selected = picker.choice == .tool(tool)
+            HStack(alignment: .firstTextBaseline, spacing: PickMark.gutter - 14) {
+                PickMark(selected: selected, label: MenuBarChoice.pickLabel(tool: tool, selected: selected), name: tool.rawValue, palette: palette) {
+                    picker.select(.tool(tool))
+                }
+                content
+            }
+            // The whole row is a click target for the pointer; VoiceOver uses the mark.
+            .contentShape(Rectangle())
+            .onTapGesture { picker.select(.tool(tool)) }
+        } else {
+            content
+        }
+    }
+}
+
+/// The popover's small "Highest of my tools" control: switches the menu bar back to automatic.
+public struct HighestOfMyToolsRow: View {
+    let picker: MenuBarPicker
     @Environment(\.colorScheme) private var scheme
 
-    public init(tools: [ToolDisplay], waiting: [Tool], live: Bool = true) {
-        self.tools = tools
-        self.waiting = waiting
-        self.live = live
+    public init(picker: MenuBarPicker) {
+        self.picker = picker
     }
 
     public var body: some View {
         let p = Palette(scheme)
+        let selected = picker.choice == .highest
+        HStack(alignment: .firstTextBaseline, spacing: PickMark.gutter - 14) {
+            PickMark(selected: selected, label: MenuBarChoice.highestLabel(selected: selected), name: "highest", palette: p) {
+                picker.select(.highest)
+            }
+            Text(MenuBarChoice.highest.title).font(.system(size: 11))
+                .foregroundStyle(selected ? p.text : p.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+        .layoutProbe("popover: highest control")
+        .contentShape(Rectangle())
+        .onTapGesture { picker.select(.highest) }
+    }
+}
+
+/// The popover's cards, top to bottom (`PopoverPlan`): the menu bar's tool first, even while it
+/// waits for numbers. One tool with numbers gets its full card under its name. Two or more get
+/// the compact rows (0.2.1): each tool's weekly row, plus any other limit at 75% or more, and one
+/// "As of" line. A connected tool without numbers yet says when they'll come. With a picker
+/// (0.3), each tool has a mark in front and a "Highest of my tools" control sits at the bottom.
+public struct ToolBlocks: View {
+    let plan: PopoverPlan
+    let live: Bool
+    let picker: MenuBarPicker?
+    @Environment(\.colorScheme) private var scheme
+
+    public init(plan: PopoverPlan, live: Bool = true, picker: MenuBarPicker? = nil) {
+        self.plan = plan
+        self.live = live
+        self.picker = picker
+    }
+
+    /// 0.2's form: the tools in the order given, the waiting ones after them, nothing to pick.
+    public init(tools: [ToolDisplay], waiting: [Tool], live: Bool = true) {
+        self.init(plan: PopoverPlan(pinnedWaiting: nil, tools: tools, waiting: waiting, showsPicker: false), live: live)
+    }
+
+    public var body: some View {
+        let p = Palette(scheme)
+        let tools = plan.tools
         VStack(alignment: .leading, spacing: 12) {
+            if let top = plan.pinnedWaiting {
+                waitingBlock(top, palette: p)
+                if !tools.isEmpty { Divider() }
+            }
             if tools.count >= 2 {
-                AllToolsRows(tools: tools, palette: p, live: live, popover: true)
+                AllToolsRows(tools: tools, palette: p, live: live, popover: true, picker: picker)
             } else {
                 ForEach(tools) { t in
-                    VStack(alignment: .leading, spacing: 6) {
-                        ToolHeading(name: t.tool.displayName, palette: p)
-                        UsageCard(content: .usage(t.display), layout: .popover, live: live)
+                    PickRow(tool: t.tool, picker: picker, palette: p) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ToolHeading(name: t.tool.displayName, palette: p)
+                            UsageCard(content: .usage(t.display), layout: .popover, live: live)
+                        }
                     }
                 }
             }
-            ForEach(Array(waiting.enumerated()), id: \.element) { i, tool in
-                if i > 0 || !tools.isEmpty { Divider() }
-                VStack(alignment: .leading, spacing: 4) {
-                    ToolHeading(name: tool.displayName, palette: p)
-                    Text(tool.waitingNote)
-                        .font(.system(size: 11)).foregroundStyle(p.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            ForEach(Array(plan.waiting.enumerated()), id: \.element) { i, tool in
+                if i > 0 || !tools.isEmpty || plan.pinnedWaiting != nil { Divider() }
+                waitingBlock(tool, palette: p)
             }
+            // With two or more tools the control shares the "As of" line (AllToolsRows).
+            if let picker, tools.count < 2 { HighestOfMyToolsRow(picker: picker) }
         }
         .foregroundStyle(p.text)
+    }
+
+    private func waitingBlock(_ tool: Tool, palette p: Palette) -> some View {
+        PickRow(tool: tool, picker: picker, palette: p) {
+            VStack(alignment: .leading, spacing: 4) {
+                ToolHeading(name: tool.displayName, palette: p)
+                Text(tool.waitingNote)
+                    .font(.system(size: 11)).foregroundStyle(p.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

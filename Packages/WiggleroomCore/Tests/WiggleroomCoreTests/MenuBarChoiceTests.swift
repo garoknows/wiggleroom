@@ -203,6 +203,18 @@ import Testing
         #expect(MenuBarChoice.tool(.grok).popoverPlan(tools: [], waiting: []).showsPicker)
     }
 
+    /// Pinned to a tool that isn't connected: no row can carry the checkmark, so one line says so.
+    @Test func thePopoverSaysWhenThePinnedToolIsNotConnected() {
+        #expect(MenuBarChoice.tool(.grok).notConnectedNote(connected: [.claudeCode, .codex])
+                == "The menu bar is set to Grok, which isn't connected.")
+        #expect(MenuBarChoice.tool(.codex).notConnectedNote(connected: [])
+                == "The menu bar is set to Codex, which isn't connected.")
+        // Connected (with or without numbers), or nothing pinned: no note.
+        #expect(MenuBarChoice.tool(.grok).notConnectedNote(connected: [.grok]) == nil)
+        #expect(MenuBarChoice.highest.notConnectedNote(connected: []) == nil)
+        #expect(MenuBarChoice.highest.notConnectedNote(connected: Tool.allCases) == nil)
+    }
+
     @Test func voiceOverSaysWhatAMarkDoes() {
         #expect(MenuBarChoice.pickLabel(tool: .grok, selected: false) == "Show Grok in the menu bar")
         #expect(MenuBarChoice.pickLabel(tool: .claudeCode, selected: false) == "Show Claude Code in the menu bar")

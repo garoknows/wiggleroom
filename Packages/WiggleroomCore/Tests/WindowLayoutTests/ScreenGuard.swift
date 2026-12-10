@@ -61,10 +61,10 @@ enum ScreenGuard {
         swap(NSWindow.self, #selector(NSWindow.orderFrontRegardless), #selector(NSWindow.wrGuard_orderFrontRegardless))
         swap(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.wrGuard_makeKeyAndOrderFront(_:)))
         swap(NSWindow.self, #selector(NSWindow.order(_:relativeTo:)), #selector(NSWindow.wrGuard_order(_:relativeTo:)))
-        swap(NSWindow.self, Selector(("setIsVisible:")), #selector(NSWindow.wrGuard_setIsVisible(_:)))
+        swap(NSWindow.self, NSSelectorFromString("setIsVisible:"), #selector(NSWindow.wrGuard_setIsVisible(_:)))
         swap(NSPopover.self, #selector(NSPopover.show(relativeTo:of:preferredEdge:)), #selector(NSPopover.wrGuard_show(relativeTo:of:preferredEdge:)))
         swap(NSApplication.self, #selector(NSApplication.activate(ignoringOtherApps:)), #selector(NSApplication.wrGuard_activate(ignoringOtherApps:)))
-        swap(NSApplication.self, Selector(("activate")), #selector(NSApplication.wrGuard_activatePlain))
+        swap(NSApplication.self, NSSelectorFromString("activate"), #selector(NSApplication.wrGuard_activatePlain))
         swap(NSApplication.self, #selector(NSApplication.runModal(for:)), #selector(NSApplication.wrGuard_runModal(for:)))
     }
 
