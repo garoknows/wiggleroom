@@ -3,6 +3,7 @@
 # using the real WiggleroomCore and WiggleroomUI code.
 # Usage: tools/render-docs.sh [output folder]
 #        tools/render-docs.sh --windows <folder>   (every window and popover state, for checking by eye)
+#        tools/render-docs.sh --popovers <folder>  (only the popover states)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/docs/images}"
@@ -24,9 +25,9 @@ P="$ROOT/Packages/WiggleroomCore/Sources"
   -emit-module-path "$B/WiggleroomWindows.swiftmodule" "$P"/WiggleroomWindows/*.swift -o "$B/libWiggleroomWindows.a"
 "$SWIFTC" "${COMMON[@]}" -I "$B" -L "$B" -lWiggleroomCore -lWiggleroomUI -lWiggleroomWindows -module-name RenderDocs \
   "$ROOT"/tools/RenderDocs/main.swift -o "$B/render-docs"
-if [ "${1:-}" = "--windows" ]; then
+if [ "${1:-}" = "--windows" ] || [ "${1:-}" = "--popovers" ]; then
   OUT="$2"; mkdir -p "$OUT"
-  "$B/render-docs" --windows "$OUT"
+  "$B/render-docs" "$1" "$OUT"
 else
   mkdir -p "$OUT"
   "$B/render-docs" "$OUT"

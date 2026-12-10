@@ -30,6 +30,11 @@ public protocol WindowModel: ObservableObject {
     var codexConnected: Bool { get }
     var codexInstalled: Bool { get }
     var codexStatusText: String { get }
+    // Grok (0.3)
+    var grokConnected: Bool { get }
+    /// True when Grok Bot's folder is on this Mac.
+    var grokInstalled: Bool { get }
+    var grokStatusText: String { get }
     /// Every connected tool with numbers, closest to a limit first.
     var toolDisplays: [ToolDisplay] { get }
     /// Connected tools, with or without numbers yet.
@@ -47,6 +52,9 @@ public protocol WindowModel: ObservableObject {
     func connectCodex()
     func disconnectCodex()
     func checkCodexAgain()
+    func connectGrok()
+    func disconnectGrok()
+    func checkGrokAgain()
 }
 
 /// The real sizes of Wiggleroom's windows, in one place so the app, the renders and the layout

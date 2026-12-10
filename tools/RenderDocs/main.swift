@@ -32,7 +32,7 @@ if args.first == "--iconset", args.count == 2 {
 
 /// The windows and the popover as the app opens them (WindowFactory), at their real size, drawn
 /// by AppKit. Lesson 26: each picture is checked by eye; the layout tests check the numbers.
-@MainActor func renderWindows(to dir: URL, all: Bool) {
+@MainActor func renderWindows(to dir: URL, all: Bool, popoversOnly: Bool = false) {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     func write(_ rep: NSBitmapImageRep?, _ name: String) {
         guard let data = WindowHarness.png(rep) else { print("FAILED \(name)"); return }
@@ -42,21 +42,23 @@ if args.first == "--iconset", args.count == 2 {
     let models = PreviewStates.models()
     for (dark, sname) in [(false, "light"), (true, "dark")] {
         // The docs show the first-run setup window; the check renders show every state.
-        for (state, model) in all ? models : [models[0]] {
+        for (state, model) in popoversOnly ? [] : (all ? models : [models[0]]) {
             let r = WindowHarness.window(SetupView(model: model, sample: PreviewStates.bothLimits, done: {}), title: "Set Up Wiggleroom", dark: dark)
             write(r.image, all ? "window-setup-\(state)-\(sname)" : "window-setup-\(sname)")
             if all { write(r.fullImage, "window-setup-\(state)-\(sname)-full") }
         }
         guard all else { continue }
-        for (state, model) in models {
+        for (state, model) in popoversOnly ? [] : models {
             let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), title: "Wiggleroom Settings", dark: dark)
             write(r.image, "window-settings-\(state)-\(sname)")
             write(r.fullImage, "window-settings-\(state)-\(sname)-full")
         }
-        let legacy = WindowHarness.window(SettingsView(model: models[1].1, openSetup: {}), title: "Wiggleroom Settings", dark: dark, legacyScrollers: true)
-        write(legacy.image, "window-settings-connected-\(sname)-scrollbars-always")
-        let legacySetup = WindowHarness.window(SetupView(model: models[0].1, sample: PreviewStates.bothLimits, done: {}), title: "Set Up Wiggleroom", dark: dark, legacyScrollers: true)
-        write(legacySetup.image, "window-setup-first-run-\(sname)-scrollbars-always")
+        if !popoversOnly {
+            let legacy = WindowHarness.window(SettingsView(model: models[1].1, openSetup: {}), title: "Wiggleroom Settings", dark: dark, legacyScrollers: true)
+            write(legacy.image, "window-settings-connected-\(sname)-scrollbars-always")
+            let legacySetup = WindowHarness.window(SetupView(model: models[0].1, sample: PreviewStates.bothLimits, done: {}), title: "Set Up Wiggleroom", dark: dark, legacyScrollers: true)
+            write(legacySetup.image, "window-setup-first-run-\(sname)-scrollbars-always")
+        }
         // The popover's session countdown ticks from the real clock, so these use invented
         // numbers around the real time instead of the fixed January 2027 moment.
         let realNow = Date()
@@ -91,15 +93,42 @@ if args.first == "--iconset", args.count == 2 {
         codexOld.codexDisplay = UsageFormatter.display(codexOldNow, context: DisplayContext(now: realNow))
         let fresh = PreviewWindowModel(display: liveWeekly); fresh.codexConnected = true
         fresh.codexDisplay = UsageFormatter.display(freshWeek, context: DisplayContext(now: realNow))
+        // 0.3: Grok as the third tool. One weekly row, like the real cache (27%, read 6 minutes ago).
+        var grokNow = PreviewStates.grokUsage
+        grokNow.updatedAt = realNow.addingTimeInterval(-6 * 60)
+        grokNow.limits[0].resetsAt = realNow.addingTimeInterval(3 * 86400 + 5 * 3600)
+        func grokDisplay(_ change: (inout UsageSnapshot) -> Void = { _ in }) -> UsageDisplay {
+            var s = grokNow
+            change(&s)
+            return UsageFormatter.display(s, context: DisplayContext(now: realNow))
+        }
+        func three(codex: UsageDisplay, grok: UsageDisplay?) -> PreviewWindowModel {
+            let m = PreviewWindowModel(display: liveBoth)
+            m.codexConnected = true; m.codexDisplay = codex
+            m.grokConnected = true; m.grokDisplay = grok
+            return m
+        }
+        let threeTools = three(codex: liveCodex, grok: grokDisplay())
+        // Grok has the highest weekly percent, so it is the top row and the menu bar's tool.
+        let grokHighest = three(codex: liveCodex, grok: grokDisplay { $0.limits[0].usedPercent = 91.2 })
+        let grokOld = three(codex: liveCodex, grok: grokDisplay { $0.updatedAt = realNow.addingTimeInterval(-70 * 60) })
+        let grokWaiting = three(codex: liveCodex, grok: nil)
+        // The tallest three-tool popover: Codex's 5-hour limit at 82% adds its row.
+        let threeWarning = three(codex: UsageFormatter.display(codexWarn, context: DisplayContext(now: realNow)), grok: grokDisplay())
+        let grokNotWatched = three(codex: liveCodex, grok: grokDisplay()); grokNotWatched.grokWatching = false
+        let grokOnly = PreviewWindowModel(display: nil); grokOnly.grokConnected = true; grokOnly.grokDisplay = grokDisplay()
         for (state, model) in [("weekly-only", PreviewWindowModel(display: liveWeekly)), ("both-limits", PreviewWindowModel(display: liveBoth)),
                                ("two-tools", two), ("two-tools-warning", twoWarning), ("two-tools-pinned-claude-code", pinned),
-                               ("two-tools-codex-not-watched", notWatched), ("two-tools-codex-old", codexOld), ("two-tools-fresh-codex-week", fresh), ("codex-waiting", waiting)] {
+                               ("two-tools-codex-not-watched", notWatched), ("two-tools-codex-old", codexOld), ("two-tools-fresh-codex-week", fresh), ("codex-waiting", waiting),
+                               ("three-tools", threeTools), ("three-tools-grok-highest", grokHighest), ("three-tools-grok-old", grokOld),
+                               ("three-tools-grok-waiting", grokWaiting), ("three-tools-warning", threeWarning),
+                               ("three-tools-grok-not-watched", grokNotWatched), ("grok-only", grokOnly)] {
             let r = WindowHarness.popover(PopoverView(model: model, openSettings: {}), dark: dark)
             write(r.image, "popover-\(state)-\(sname)")
         }
         // 0.2.3: the widget's All tools "As of" line with an older tool (D186, D187), small and medium.
         let scheme: ColorScheme = dark ? .dark : .light
-        for (state, content) in oldToolWidgetStates() {
+        for (state, content) in popoversOnly ? [] : oldToolWidgetStates() {
             for (layout, lname) in [(CardLayout.small, "small"), (.medium, "medium")] {
                 let r = ImageRenderer(content: widget(content, layout, scheme).environment(\.colorScheme, scheme))
                 r.scale = 2
@@ -139,6 +168,12 @@ if args.first == "--iconset", args.count == 2 {
         ("all-tools-both-stale", all(now: PreviewStates.now, claudeMinutes: 120, codexMinutes: 180)),
         ("all-tools-longest-dates", all(now: afterMidnight, claudeMinutes: 32, codexMinutes: 8 * 1440 + 32)),
     ]
+}
+
+// `render-docs --popovers <folder>` renders only the popover states, light and dark.
+if args.first == "--popovers", args.count == 2 {
+    MainActor.assumeIsolated { renderWindows(to: URL(fileURLWithPath: args[1], isDirectory: true), all: true, popoversOnly: true) }
+    exit(0)
 }
 
 // `render-docs --windows <folder>` renders every window state, for checking by eye.

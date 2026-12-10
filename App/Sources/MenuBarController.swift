@@ -60,6 +60,7 @@ final class MenuBarController {
             popover.performClose(nil)
         } else {
             model.refresh()
+            model.refreshGrok()   // cheap (one small file), so the popover never opens on old Grok numbers
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }

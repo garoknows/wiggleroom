@@ -21,6 +21,11 @@ public final class PreviewWindowModel: WindowModel {
     @Published public var codexStatusText = "Not connected"
     @Published public var codexDisplay: UsageDisplay?
     @Published public var codexWatching = true
+    @Published public var grokConnected = false
+    @Published public var grokInstalled = true
+    @Published public var grokStatusText = "Not connected"
+    @Published public var grokDisplay: UsageDisplay?
+    @Published public var grokWatching = true
     public var setupDone = false
     public let version = "0.1.1 (2)"
 
@@ -44,15 +49,19 @@ public final class PreviewWindowModel: WindowModel {
         var out: [ToolDisplay] = []
         if let display { out.append(ToolDisplay(tool: .claudeCode, display: display)) }
         if codexConnected, let codexDisplay { out.append(ToolDisplay(tool: .codex, display: codexDisplay)) }
+        if grokConnected, let grokDisplay { out.append(ToolDisplay(tool: .grok, display: grokDisplay)) }
         return ToolDisplay.closestFirst(out)
     }
     public var connectedTools: [Tool] {
-        (isConnected || display != nil ? [Tool.claudeCode] : []) + (codexConnected ? [.codex] : [])
+        (isConnected || display != nil ? [Tool.claudeCode] : []) + (codexConnected ? [.codex] : []) + (grokConnected ? [.grok] : [])
     }
 
     public var watcherLines: [WatcherLine] {
-        WatcherSummary.lines(tools: connectedTools, claudeCode: isWatching ? .watching : .problem("the data folder can't be read"),
-                             codex: codexWatching ? .watching : .problem(WatcherSummary.codexNotFound))
+        WatcherSummary.lines(tools: connectedTools, status: [
+            .claudeCode: isWatching ? .watching : .problem("the data folder can't be read"),
+            .codex: codexWatching ? .watching : .problem(WatcherSummary.codexNotFound),
+            .grok: grokWatching ? .watching : .problem(WatcherSummary.folderMissing),
+        ])
     }
 
     public func connect() {}
@@ -67,6 +76,9 @@ public final class PreviewWindowModel: WindowModel {
     public func connectCodex() {}
     public func disconnectCodex() {}
     public func checkCodexAgain() {}
+    public func connectGrok() {}
+    public func disconnectGrok() {}
+    public func checkGrokAgain() {}
 }
 
 /// Invented situations for the renders and the layout tests, all at one fixed moment:
@@ -114,6 +126,35 @@ public enum PreviewStates {
         var s = codexUsage
         s.limits[0].usedPercent = 82
         return UsageFormatter.display(s, context: context)
+    }
+
+    /// Invented Grok numbers: this week 27%, read 6 minutes ago (one weekly limit, like the real cache).
+    public static var grokUsage: UsageSnapshot {
+        UsageSnapshot(updatedAt: now.addingTimeInterval(-6 * 60), limits: [
+            LimitWindow(id: LimitKind.weekly, usedPercent: 27, resetsAt: now.addingTimeInterval(3 * 86400 + 5 * 3600), label: "This week", windowMinutes: 10080),
+        ])
+    }
+
+    public static var grok: UsageDisplay { UsageFormatter.display(grokUsage, context: context) }
+
+    /// Invented Grok numbers from 70 minutes ago (stale), next to fresher tools.
+    public static var grokOld: UsageDisplay {
+        var s = grokUsage
+        s.updatedAt = now.addingTimeInterval(-70 * 60)
+        return UsageFormatter.display(s, context: context)
+    }
+
+    /// Claude Code, Codex and Grok all connected with numbers.
+    public static func threeTools(grok grokDisplay: UsageDisplay? = PreviewStates.grok) -> PreviewWindowModel {
+        let claude = ClaudeSettingsEditor.Status.connected(StatuslineCommand(executablePath: helper, previous: "bash ~/.claude/statusline.sh"))
+        let m = PreviewWindowModel(connection: claude, display: bothLimits)
+        m.codexConnected = true
+        m.codexDisplay = codex
+        m.codexStatusText = "Connected"
+        m.grokConnected = true
+        m.grokDisplay = grokDisplay
+        m.grokStatusText = grokDisplay == nil ? GrokStatusText.waiting : "Connected"
+        return m
     }
 
     /// The longest message Connect can show, with a long file path that has no spaces to wrap at.

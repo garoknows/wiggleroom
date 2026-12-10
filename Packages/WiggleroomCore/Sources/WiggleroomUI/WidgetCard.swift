@@ -212,7 +212,7 @@ public struct ToolBlocks: View {
                 if i > 0 || !tools.isEmpty { Divider() }
                 VStack(alignment: .leading, spacing: 4) {
                     ToolHeading(name: tool.displayName, palette: p)
-                    Text(tool == .codex ? "Your numbers appear after Codex's next reply." : "Your numbers appear after Claude Code's next reply.")
+                    Text(tool.waitingNote)
                         .font(.system(size: 11)).foregroundStyle(p.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

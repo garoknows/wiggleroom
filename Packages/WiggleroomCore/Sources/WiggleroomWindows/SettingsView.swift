@@ -19,6 +19,12 @@ public struct SettingsView<Model: WindowModel>: View {
         return model.codexStatusText == "Connected" ? "checkmark.circle.fill" : "clock"
     }
 
+    var grokSymbol: String {
+        if !model.grokInstalled { return "questionmark.circle" }
+        if !model.grokConnected { return "circle" }
+        return model.grokStatusText == "Connected" ? "checkmark.circle.fill" : "clock"
+    }
+
     public var body: some View {
         // Sections laid out by Wiggleroom itself (0.1.0 used a grouped Form, whose width and
         // margins depend on the Xcode version that built the app and on the scroll bar setting).
@@ -62,6 +68,25 @@ public struct SettingsView<Model: WindowModel>: View {
                     }
                     .layoutProbe("settings: Codex row")
                     Divider()
+                    ToolRow("Grok") {
+                        if model.grokConnected {
+                            Button("Disconnect") { model.disconnectGrok() }
+                        } else if model.grokInstalled {
+                            Button("Connect") { model.connectGrok() }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button("Check Again") { model.checkGrokAgain() }
+                        }
+                    } status: {
+                        Label(model.grokStatusText, systemImage: grokSymbol)
+                            .foregroundStyle(model.grokConnected && model.grokStatusText == "Connected" ? Color.green : Color.secondary)
+                            .wrapping()
+                        if model.grokConnected {
+                            Text("Wiggleroom reads only your weekly percent, its reset time and the time of the reading, from one small usage file that Grok Bot keeps on this Mac. It never opens Grok Bot's other files and changes nothing in Grok. Grok Bot doesn't document this file, so a Grok Bot update can stop it working.")
+                                .font(.caption).foregroundStyle(.secondary).wrapping()
+                        }
+                    }
+                    .layoutProbe("settings: Grok row")
+                    Divider()
                     Text(.init("More tools: Wiggleroom adds a tool when it offers an official way to read its limits. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
                         .font(.caption).foregroundStyle(.secondary).wrapping()
                 }
@@ -78,6 +103,9 @@ public struct SettingsView<Model: WindowModel>: View {
                         .wrapping()
                     if let codex = model.toolDisplays.first(where: { $0.tool == .codex }) {
                         Text("Codex: \(codex.display.asOfText)").foregroundStyle(.secondary).wrapping()
+                    }
+                    if let grok = model.toolDisplays.first(where: { $0.tool == .grok }) {
+                        Text("Grok: \(grok.display.asOfText)").foregroundStyle(.secondary).wrapping()
                     }
                     if !model.canShareWithWidget {
                         Label("This copy of Wiggleroom isn't signed, so it can't share numbers with widgets. The menu bar item still works. Install the signed release to use the widget.", systemImage: "info.circle")
@@ -133,7 +161,7 @@ public struct SettingsView<Model: WindowModel>: View {
                 }
 
                 SettingsSection("Your data") {
-                    Text("Wiggleroom keeps only the percent used, the reset times, the limit names and when they were updated, for each tool. It has no network code and never reads your Claude or Codex sign-in.")
+                    Text("Wiggleroom keeps only the percent used, the reset times, the limit names and when they were updated, for each tool. It has no network code and never reads your Claude, Codex or Grok sign-in.")
                         .foregroundStyle(.secondary)
                         .wrapping()
                     HStack {
