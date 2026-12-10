@@ -150,8 +150,16 @@ import WiggleroomWindows
             let widths = (0..<WidgetAsOfLine.levels).map { NSHostingView(rootView: AllToolsAsOfLine(tools: tools, level: $0)).fittingSize.width }
             #expect(widths == widths.sorted(by: >), "\(name): a shorter version is wider: \(widths)")
             #expect(widths[WidgetAsOfLine.levels - 1] <= Self.medium.width + 0.5, "\(name): even the shortest line needs \(widths[WidgetAsOfLine.levels - 1]) points")
-            let drawn = NSHostingView(rootView: AllToolsAsOfLine(tools: tools).frame(width: Self.medium.width, alignment: .leading)).fittingSize.width
-            #expect(drawn <= Self.medium.width + 0.5, "\(name): the line the widget draws needs \(drawn) points")
+            // The line as the widget draws it (the longest version that fits), measured where it
+            // really lands in a 332-point row. (Measuring a view that was given a fixed 332-point
+            // frame always answers 332, so that check could never fail: found by a planted bug.)
+            let r = WindowHarness.popover(HStack(spacing: 0) { AllToolsAsOfLine(tools: tools).layoutProbe("line"); Spacer(minLength: 0) }
+                .frame(width: Self.medium.width, height: 20), dark: false)
+            if let line = r.frames["line"] {
+                #expect(line.minX >= -0.5 && line.maxX <= Self.medium.width + 0.5, "\(name): the line the widget draws spans x \(line.minX)...\(line.maxX)")
+            } else {
+                Issue.record("\(name): the As of line was never laid out")
+            }
         }
         // The longest dates really need a shorter version (so this test would notice a line that never shortens).
         if case .all(let longest)? = threeToolStates.first(where: { $0.0 == "three tools, longest dates" })?.1 {
