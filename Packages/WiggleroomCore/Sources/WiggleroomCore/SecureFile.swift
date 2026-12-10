@@ -29,6 +29,8 @@ public struct WiggleroomPaths: Sendable {
     /// Codex's last good numbers (only numbers), so they survive a restart. Wiggleroom never
     /// writes anything into Codex's own folder.
     public var codexFile: URL { supportFolder.appendingPathComponent("codex.json") }
+    /// Grok's last good numbers (only numbers). Wiggleroom never writes anything into Grok's folders.
+    public var grokFile: URL { supportFolder.appendingPathComponent("grok.json") }
     public var backupFolder: URL { supportFolder.appendingPathComponent("settings-backups", isDirectory: true) }
     /// Claude Code's user settings file.
     public var claudeSettings: URL { home.appendingPathComponent(".claude/settings.json") }

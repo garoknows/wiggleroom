@@ -5,12 +5,24 @@ import Foundation
 public enum Tool: String, Codable, CaseIterable, Sendable {
     case claudeCode = "claude-code"
     case codex
+    /// Grok (0.3): the weekly pool that Grok Bot, Grok Build and the Grok apps share.
+    case grok
 
     /// The plain-text name shown everywhere (no logos or brand colors).
     public var displayName: String {
         switch self {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
+        case .grok: "Grok"
+        }
+    }
+
+    /// What the popover says under a connected tool that has no numbers yet.
+    public var waitingNote: String {
+        switch self {
+        case .claudeCode: "Your numbers appear after Claude Code's next reply."
+        case .codex: "Your numbers appear after Codex's next reply."
+        case .grok: "Your numbers appear the next time Grok Bot updates your usage."
         }
     }
 }
@@ -240,13 +252,19 @@ public enum WatcherSummary {
     /// Codex is connected but its watcher was stopped.
     public static let codexStopped = "open Settings and click Check Again"
 
-    /// `tools` are the connected tools. With none, Claude Code's watcher is the one setup waits on.
-    public static func lines(tools: [Tool], claudeCode: WatchStatus, codex: WatchStatus) -> [WatcherLine] {
+    /// The same words for any tool whose folder is watched (Codex, Grok).
+    public static let folderMissing = codexNotFound
+    public static let stopped = codexStopped
+
+    /// `tools` are the connected tools, with one watcher status per tool (0.3). With none
+    /// connected, Claude Code's watcher is the one setup waits on. A connected tool with no
+    /// status given counts as not watched, never as watched.
+    public static func lines(tools: [Tool], status: [Tool: WatchStatus]) -> [WatcherLine] {
         let shown = tools.isEmpty ? [Tool.claudeCode] : Tool.allCases.filter(tools.contains)
         var out: [WatcherLine] = []
         var watching: [String] = []
         for tool in shown {
-            switch tool == .claudeCode ? claudeCode : codex {
+            switch status[tool] ?? .problem(stopped) {
             case .watching: watching.append(tool.displayName)
             case .starting: out.append(WatcherLine(text: "Starting to watch \(tool.displayName)…", ok: false))
             case .problem(let why): out.append(WatcherLine(text: "Not watching \(tool.displayName): \(why)", ok: false))
@@ -256,11 +274,16 @@ public enum WatcherSummary {
             // One tool: the same words as 0.2.0.
             out.append(WatcherLine(text: "Watching for new numbers from \(watching[0])", ok: true))
         } else if watching.count > 1 {
-            // Short enough for one line in the popover.
+            // Short enough for one line in the popover: "Watching Claude Code, Codex and Grok".
             let names = watching.dropLast().joined(separator: ", ") + " and " + watching.last!
             out.append(WatcherLine(text: "Watching \(names)", ok: true))
         }
         return out
+    }
+
+    /// The two-tool form from 0.2, kept for its callers and tests.
+    public static func lines(tools: [Tool], claudeCode: WatchStatus, codex: WatchStatus) -> [WatcherLine] {
+        lines(tools: tools, status: [.claudeCode: claudeCode, .codex: codex])
     }
 }
 
