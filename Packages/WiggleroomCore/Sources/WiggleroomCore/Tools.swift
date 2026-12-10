@@ -308,7 +308,9 @@ public enum MenuBarText {
     /// Just the percent: the tooltip names the tool, and the popover's top row is the same tool
     /// (0.2.1). 0.2.0 and 0.2.1 added a C or X tag, removed in 0.2.2 because a lone letter confused people.
     public static func make(choice: MenuBarChoice, picked: ToolDisplay?) -> (title: String, tooltip: String) {
-        let state = MenuBarState.make(choice: choice, tools: picked.map { [$0] } ?? [], connected: picked.map { [$0.tool] } ?? [])
+        // 0.2 had no "not connected" wording, so the chosen tool counts as connected here.
+        let connected = (picked.map { [$0.tool] } ?? []) + (choice.tool.map { [$0] } ?? [])
+        let state = MenuBarState.make(choice: choice, tools: picked.map { [$0] } ?? [], connected: connected)
         return (state.title, state.tooltip)
     }
 }

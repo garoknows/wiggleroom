@@ -3,7 +3,8 @@ import SwiftUI
 import WiggleroomUI
 
 /// How the app puts SwiftUI into windows and the popover. The layout tests and the docs renders
-/// call the same functions, so they measure exactly what the app shows.
+/// build the windows with `makeWindow` and the popover's content with `makePopoverContent`, the
+/// same functions the app uses. They never show the real NSPopover: only the opt-in test does.
 @MainActor
 public enum WindowFactory {
     public static func makeWindow<V: View>(title: String, root: V) -> NSWindow {

@@ -24,6 +24,8 @@ enum ScreenGuard {
     /// Every blocked attempt to show a window or take focus, in order.
     private(set) static var attempts: [String] = []
     private static var installed = false
+    /// How many tests are running inside the trait right now (the trait's own proof that it runs).
+    static var activeScopes = 0
 
     /// Called by the replaced AppKit methods. True lets the real call go ahead.
     static func allow(_ what: String, _ who: AnyObject) -> Bool {
@@ -82,41 +84,41 @@ enum ScreenGuard {
 
 // After the swap, calling `wrGuard_x` inside `wrGuard_x` runs AppKit's original method.
 extension NSWindow {
-    @objc func wrGuard_orderFront(_ sender: Any?) {
+    @objc dynamic func wrGuard_orderFront(_ sender: Any?) {
         if ScreenGuard.allow("orderFront", self) { wrGuard_orderFront(sender) }
     }
-    @objc func wrGuard_orderBack(_ sender: Any?) {
+    @objc dynamic func wrGuard_orderBack(_ sender: Any?) {
         if ScreenGuard.allow("orderBack", self) { wrGuard_orderBack(sender) }
     }
-    @objc func wrGuard_orderFrontRegardless() {
+    @objc dynamic func wrGuard_orderFrontRegardless() {
         if ScreenGuard.allow("orderFrontRegardless", self) { wrGuard_orderFrontRegardless() }
     }
-    @objc func wrGuard_makeKeyAndOrderFront(_ sender: Any?) {
+    @objc dynamic func wrGuard_makeKeyAndOrderFront(_ sender: Any?) {
         if ScreenGuard.allow("makeKeyAndOrderFront", self) { wrGuard_makeKeyAndOrderFront(sender) }
     }
-    @objc func wrGuard_order(_ place: NSWindow.OrderingMode, relativeTo other: Int) {
+    @objc dynamic func wrGuard_order(_ place: NSWindow.OrderingMode, relativeTo other: Int) {
         // Ordering a window out hides it, which is always fine.
         if place == .out || ScreenGuard.allow("order(_:relativeTo:)", self) { wrGuard_order(place, relativeTo: other) }
     }
-    @objc func wrGuard_setIsVisible(_ visible: Bool) {
+    @objc dynamic func wrGuard_setIsVisible(_ visible: Bool) {
         if !visible || ScreenGuard.allow("setIsVisible", self) { wrGuard_setIsVisible(visible) }
     }
 }
 
 extension NSPopover {
-    @objc func wrGuard_show(relativeTo rect: NSRect, of view: NSView, preferredEdge: NSRectEdge) {
+    @objc dynamic func wrGuard_show(relativeTo rect: NSRect, of view: NSView, preferredEdge: NSRectEdge) {
         if ScreenGuard.allow("show(relativeTo:of:preferredEdge:)", self) { wrGuard_show(relativeTo: rect, of: view, preferredEdge: preferredEdge) }
     }
 }
 
 extension NSApplication {
-    @objc func wrGuard_activate(ignoringOtherApps flag: Bool) {
+    @objc dynamic func wrGuard_activate(ignoringOtherApps flag: Bool) {
         if ScreenGuard.allow("activate(ignoringOtherApps:)", self) { wrGuard_activate(ignoringOtherApps: flag) }
     }
-    @objc func wrGuard_activatePlain() {
+    @objc dynamic func wrGuard_activatePlain() {
         if ScreenGuard.allow("activate", self) { wrGuard_activatePlain() }
     }
-    @objc func wrGuard_runModal(for window: NSWindow) -> NSApplication.ModalResponse {
+    @objc dynamic func wrGuard_runModal(for window: NSWindow) -> NSApplication.ModalResponse {
         ScreenGuard.allow("runModal(for:)", self) ? wrGuard_runModal(for: window) : .abort
     }
 }
@@ -129,11 +131,20 @@ struct NoVisibleWindows: SuiteTrait, TestTrait, TestScoping {
     func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
         let mark = await MainActor.run { () -> Int in
             ScreenGuard.install()
+            ScreenGuard.activeScopes += 1
             return ScreenGuard.attempts.count
         }
-        try await function()
+        do {
+            try await function()
+        } catch {
+            await MainActor.run { ScreenGuard.activeScopes -= 1 }
+            throw error
+        }
+        let problems = await MainActor.run { () -> [String] in
+            ScreenGuard.activeScopes -= 1
+            return ScreenGuard.problems(since: mark)
+        }
         guard !ScreenGuard.visibleTestsAllowed else { return }
-        let problems = await MainActor.run { ScreenGuard.problems(since: mark) }
         #expect(problems.isEmpty, "this test tried to put a window on the screen or take focus: \(problems)")
     }
 }

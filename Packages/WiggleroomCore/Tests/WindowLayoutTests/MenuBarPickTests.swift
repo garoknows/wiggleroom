@@ -128,6 +128,45 @@ import WiggleroomWindows
         #expect(model.menuBarChoice == .highest)
     }
 
+    /// A real mouse click on a mark, and one on the row's text, handed to the popover's view in a
+    /// window that is never shown: each makes that tool the menu bar's tool.
+    @Test func clickingAMarkOrARowPicksThatTool() throws {
+        let model = PreviewStates.threeTools()
+        let recorder = LayoutRecorder()
+        let host = NSHostingView(rootView: PopoverView(model: model, openSettings: {}).environment(\.layoutRecorder, recorder))
+        let size = host.fittingSize
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
+        w.isReleasedWhenClosed = false
+        w.contentView = host
+        func settle() { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.15)) }
+        /// Clicks at a point given from the top left of the popover, as the probes report it.
+        func click(x: CGFloat, y: CGFloat) throws {
+            let at = NSPoint(x: x, y: size.height - y)
+            for (type, count) in [(NSEvent.EventType.leftMouseDown, 1), (.leftMouseUp, 1)] {
+                let e = try #require(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                        windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1))
+                if type == .leftMouseDown { host.mouseDown(with: e) } else { host.mouseUp(with: e) }
+            }
+            settle()
+        }
+        settle()
+        #expect(model.menuBarChoice == .highest)
+        // The round mark in front of Grok.
+        let grok = try #require(recorder.frames["popover: mark grok"], "no mark for Grok: \(recorder.frames.keys.sorted())")
+        try click(x: grok.midX, y: grok.midY)
+        #expect(model.menuBarChoice == .tool(.grok), "clicking Grok's mark picked \(model.menuBarChoice)")
+        // Anywhere on a row: the middle of Claude Code's row, well right of its mark.
+        let claude = try #require(recorder.frames["popover: mark claude-code"], "no mark for Claude Code: \(recorder.frames.keys.sorted())")
+        try click(x: claude.midX + 120, y: claude.midY + 14)
+        #expect(model.menuBarChoice == .tool(.claudeCode), "clicking Claude Code's row picked \(model.menuBarChoice)")
+        // The "Highest of my tools" control.
+        // (Its probe was recorded under its first name; the frame only reports again when it moves.)
+        let highest = try #require(recorder.frames["popover: mark highest (selected)"] ?? recorder.frames["popover: mark highest"], "no Highest control: \(recorder.frames.keys.sorted())")
+        try click(x: highest.midX, y: highest.midY)
+        #expect(model.menuBarChoice == .highest, "clicking Highest of my tools picked \(model.menuBarChoice)")
+        w.close()
+    }
+
     // Not tested here: that VoiceOver really reads the marks' labels. SwiftUI builds its
     // accessibility elements only when an assistive app asks, and a test can't ask without
     // showing a window (tried Dec 9, 2026: the walk found no elements). The label texts are

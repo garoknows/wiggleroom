@@ -1,6 +1,6 @@
 # How Wiggleroom is built
 
-A short map of the app as it is today, kept up to date at every build phase. 0.2.3 is the released version. The 0.3.0 work in progress adds Grok as a third tool: its reader and its popover row are built, and the parts marked *planned* aren't built yet (picking the menu bar's tool from the popover, and Grok in the widgets).
+A short map of the app as it is today, kept up to date at every build phase. 0.2.3 is the released version. The 0.3.0 work in progress adds Grok as a third tool and lets you pick the menu bar's tool from the popover. Both are built. The one part still marked *planned* is Grok in the widgets.
 
 ## Overview
 
@@ -17,6 +17,8 @@ flowchart LR
     A -- "one snapshot per tool<br/>(Grok: planned)" --> G["App Group: snapshots.json<br/>(+ snapshot.json for 0.1)"]
     G --> W["Widgets"]
     A --> M["Menu bar item + popover"]
+    P["Menu bar shows:<br/>Highest of my tools, or the tool you pick"] --> M
+    M -- "click a tool's row" --> P
   end
 ```
 
@@ -42,7 +44,10 @@ flowchart TD
    - Nothing else from those files is kept, logged or shown.
 5. **The last good snapshot is kept.** A failed or empty read never replaces good numbers. Old numbers show an "As of" time that turns amber, then dims.
 6. **The widgets' file is written.** One snapshot per connected tool, written atomically to the App Group folder. Grok isn't written there yet (planned), so widgets still cover Claude Code and Codex only.
-7. **The screen updates.** The menu bar shows the tool picked in Settings ("Highest of my tools" by default, which can be Grok). That tool is also the popover's top row. The popover lists every connected tool, Grok included.
+7. **The screen updates.** The popover lists every connected tool, Grok included. The menu bar shows one percent:
+   - **Which tool:** "Highest of my tools" by default, or one tool you pick ("pinned"). You pick it by clicking a tool's row in the popover (the row gets a checkmark), or in Settings under "Menu bar shows". The list is built from the app's tool list, so a tool added later joins it by itself. The choice is saved in the app's settings.
+   - **The selection always wins:** a pinned tool that is waiting, has no numbers or isn't connected shows an empty gauge and a dash, and the tooltip says why. It never shows another tool's percent. Only "Highest of my tools" picks a tool by itself. One function (`MenuBarState`) works out the text, the gauge and the tooltip, so this rule is tested in one place.
+   - **The popover's top row** is the menu bar's tool, even while that tool waits for numbers.
 8. **Alerts.** At the thresholds the user sets, at most one per level, tool and window.
 
 ## Appendix A: Placement
@@ -55,7 +60,7 @@ flowchart TD
 | Codex's log | `~/.codex/sessions/`, owned by Codex | Read-only, never changed, moved or locked | Codex, and Wiggleroom when connected |
 | Grok's last good numbers | `grok.json` in the same folder, 0600 | Survive a restart without re-reading Grok Bot's cache | Your user account |
 | Grok Bot's weekly-usage cache | Grok Bot's own folder under `~/Library/Application Support/`, owned by Grok Bot | Read-only, never changed, moved or locked. Only that one file is opened | Grok Bot, and Wiggleroom when connected |
-| Settings and choices | The app's user defaults | Remembered across relaunches | Your user account |
+| Settings and choices (alerts, menu bar on or off, which tool the menu bar shows) | The app's user defaults | Remembered across relaunches. The menu bar's tool is saved as one word (`highest` or the tool's id) | Your user account |
 
 Nothing goes to a server: the app, helper and widgets contain no network or Keychain code, and CI checks that.
 
@@ -95,5 +100,15 @@ Nothing goes to a server: the app, helper and widgets contain no network or Keyc
 | 4 | A link, a folder or an oversized file where Grok's cache should be | Nothing is read | The next good cache is read | `GrokBotCacheReaderTests.swift` |
 | 5 | Implausible numbers or times | Ignored | The last good snapshot stays | `PolicyTests.swift` |
 | 6 | No App Group (unsigned build) | Widgets show no numbers | A signed build | `ConnectionTests.swift` |
-| 7 | Text wider than the popover or widget | Cut-off text | Shorter versions of the line | `WindowLayoutTests.swift`, `WidgetTests.swift` |
+| 7 | The pinned tool is waiting, has no numbers or isn't connected | An empty gauge and a dash in the menu bar, with the reason in the tooltip. Never another tool's percent | Its percent shows as soon as it has one, or pick another tool in the popover | `MenuBarChoiceTests.swift` (every tool, every way of having no number, every mix of the other tools) |
+| 7 | The saved choice names a tool this version doesn't have | "Highest of my tools" | By design | `MenuBarChoiceTests.swift` |
+| 7 | Text wider than the popover or widget | Cut-off text | Shorter versions of the line | `WindowLayoutTests.swift`, `MenuBarPickTests.swift`, `WidgetTests.swift` |
 | 8 | The same alert twice | One alert only | Per-window record | `AlertAndTimelineTests.swift` |
+
+## How the windows are tested without showing them
+
+The layout tests and the docs pictures build each window and the popover's content, lay them out at their real size and draw them into a picture. Nothing is ever put on the screen, the same way the widget pictures are made.
+
+- **A guard in the tests** replaces every AppKit call that shows a window or takes focus. In a normal test run it blocks the call and fails the test that made it (`ScreenGuard.swift`, `NoVisibleWindowTests.swift`).
+- **A scan** fails if test, render or shared window code names such a call outside the one opt-in part.
+- **Opt-in only:** one test shows a real popover, far off screen, to check AppKit sizes it to its content. It runs only with `WIGGLEROOM_VISIBLE_WINDOW_TESTS=1`, which is never set by default or on CI.

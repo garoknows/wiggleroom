@@ -10,7 +10,7 @@ import WiggleroomWindows
 ///   WIGGLEROOM_VISIBLE_WINDOW_TESTS=1 swift test --package-path Packages/WiggleroomCore --filter VisibleWindowTests
 /// Every test in this file must start with the same opt-in condition (NoWindowCodeTests checks it).
 @MainActor
-@Suite(.serialized) struct VisibleWindowTests {
+@Suite(.serialized, .noVisibleWindows) struct VisibleWindowTests {
     /// AppKit's real popover takes its content's size: the same numbers the offscreen harness reports.
     @Test(.enabled(if: ScreenGuard.visibleTestsAllowed, "opt-in: set WIGGLEROOM_VISIBLE_WINDOW_TESTS=1"), arguments: [false, true])
     func theRealPopoverTakesItsContentsSize(dark: Bool) throws {

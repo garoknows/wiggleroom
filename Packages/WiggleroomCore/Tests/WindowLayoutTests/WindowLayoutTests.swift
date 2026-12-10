@@ -98,8 +98,7 @@ import WiggleroomWindows
             #expect(WindowHarness.overflows(r).isEmpty, "popover (\(name)): \(WindowHarness.overflows(r))")
             #expect(r.contentSize.width == WindowSizes.popoverWidth)
             // The cards are shown at their natural height, not stretched to fill the popover.
-            let natural = NSHostingView(rootView: PopoverCards(model: model)
-                .frame(width: WindowSizes.popoverWidth - 32).fixedSize(horizontal: false, vertical: true)).fittingSize.height
+            let natural = naturalCardHeight(model)
             let card = r.frames["popover: card"]?.height ?? .infinity
             #expect(card <= natural + 1, "popover (\(name)): the cards are \(card) tall but need only \(natural)")
             // And the popover has no empty space around its content.
@@ -135,8 +134,7 @@ import WiggleroomWindows
         let r = popover(model, dark: dark)
         #expect(WindowHarness.overflows(r).isEmpty, "popover (\(name)): \(WindowHarness.overflows(r))")
         #expect(r.contentSize.width == WindowSizes.popoverWidth)
-        let natural = NSHostingView(rootView: PopoverCards(model: model)
-            .frame(width: WindowSizes.popoverWidth - 32).fixedSize(horizontal: false, vertical: true)).fittingSize.height
+        let natural = naturalCardHeight(model)
         let card = r.frames["popover: card"]?.height ?? .infinity
         #expect(card <= natural + 1, "popover (\(name)): the cards are \(card) tall but need only \(natural)")
         let content = r.frames["popover: content"]?.height ?? .infinity
@@ -214,4 +212,14 @@ import WiggleroomWindows
             #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(state)): \(WindowHarness.overflows(r))")
         }
     }
+}
+
+/// The height the popover's cards need, built here from the model's tools and not through
+/// `PopoverCards`, so a wrong or extra block in the popover shows up as a difference.
+@MainActor func naturalCardHeight(_ model: PreviewWindowModel) -> CGFloat {
+    let waiting = model.connectedTools.filter { t in !model.toolDisplays.contains { $0.tool == t } }
+    let plan = model.menuBarChoice.popoverPlan(tools: model.toolDisplays, waiting: waiting)
+    let picker = plan.showsPicker ? MenuBarPicker(choice: model.menuBarChoice, select: { _ in }) : nil
+    return NSHostingView(rootView: ToolBlocks(plan: plan, live: true, picker: picker)
+        .frame(width: WindowSizes.popoverWidth - 32).fixedSize(horizontal: false, vertical: true)).fittingSize.height
 }

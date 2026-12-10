@@ -144,7 +144,9 @@ struct AllToolsRows: View {
             }
             if let picker {
                 // The "As of" line lines up with the rows' text, and the small "Highest of my
-                // tools" control shares its line, so picking adds no height to the popover.
+                // tools" control shares its line when both fit (they do for every "As of" text
+                // Wiggleroom writes today), so picking adds no height. If they ever don't fit,
+                // the control drops to a line of its own instead of being cut off.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if let shared = plan.shared { AsOfLine(display: shared, palette: palette) }

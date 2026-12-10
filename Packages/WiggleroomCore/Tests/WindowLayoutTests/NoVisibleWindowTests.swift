@@ -59,6 +59,12 @@ import WiggleroomWindows
         #expect(!NSApplication.shared.isActive)
     }
 
+    /// The trait really wraps each test: this body runs inside its scope. If Swift Testing never
+    /// called the trait, the count would be 0 and nothing would be checked after any test.
+    @Test func theTraitWrapsEveryTest() {
+        #expect(ScreenGuard.activeScopes > 0, "this test is not running inside the .noVisibleWindows trait")
+    }
+
     /// What the trait checks after each test: a blocked call since the mark is a problem.
     @Test(.disabled(if: ScreenGuard.visibleTestsAllowed, "the guard lets calls through in opt-in runs"))
     func aTestThatShowsAWindowIsReported() {
@@ -112,14 +118,18 @@ import WiggleroomWindows
 
 /// A scan of the code that tests and renders run: none of it may call anything that shows a
 /// window or takes focus. The app's own folder is not scanned (showing windows is its job).
-@Suite struct NoWindowCodeTests {
+@Suite(.noVisibleWindows) struct NoWindowCodeTests {
     static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
     static let forbidden = [
         "orderFront", "orderBack(", "makeKeyAndOrderFront", "makeKey()", ".order(", "setIsVisible(",
-        ".show(relativeTo", "showWindow(", "activate(", "runModal", "beginSheet", "NSWorkspace",
+        ".show(", "showWindow(", "activate(", "runModal", "beginSheet", "NSWorkspace",
+        // Added after the Phase 2 review: other ways to put something on screen or take focus.
+        "beginModalSession", "NSStatusBar", "popUp(", "popUpContextMenu", "unhide(", "setActivationPolicy(",
+        "requestUserAttention", "NSOpenPanel", "NSSavePanel", "NSAlert", "addChildWindow", "toggleFullScreen",
+        "deminiaturize", "NSRunningApplication", "/usr/bin/open", "osascript",
     ]
 
     /// Files that may name those calls, and why.
@@ -170,7 +180,10 @@ import WiggleroomWindows
         // Before the marker: what the app and every default test use. Only the app's own
         // popover factory is there, and it shows nothing by itself.
         #expect(Self.forbidden.filter { parts[0].contains($0) } == [], "the default harness names a window-showing call")
-        #expect(parts[1].contains("guard visibleWindowsAllowed else { return nil }"), "the visible path must refuse without the opt-in variable")
+        // Every function in the opt-in part starts by refusing without the variable.
+        let functions = parts[1].components(separatedBy: "static func ").count - 1
+        let refusals = parts[1].components(separatedBy: "guard visibleWindowsAllowed else { return nil }").count - 1
+        #expect(functions >= 1 && functions == refusals, "\(functions) opt-in functions, \(refusals) of them refuse without the variable")
         #expect(text.contains("\"\(ScreenGuard.optInVariable)\""), "the harness and the guard must use the same variable")
     }
 
@@ -183,6 +196,30 @@ import WiggleroomWindows
         #expect(tests >= 1 && tests == gated, "\(tests) tests, \(gated) of them opt-in")
     }
 
+    /// Every suite in the UI test folder carries the guard's trait. Without it, a suite's window
+    /// calls are neither charged to it nor (if it runs first) blocked.
+    @Test func everyUISuiteCarriesTheGuard() throws {
+        let files = Self.files().filter { $0.path.contains("/Tests/WindowLayoutTests/") }
+        #expect(files.count >= 6, "found only \(files.count) UI test files")
+        var suites = 0
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for line in text.components(separatedBy: "\n") where line.hasPrefix("@Suite") {
+                suites += 1
+                #expect(line.contains(".noVisibleWindows"), "\(file.lastPathComponent): \(line)")
+            }
+            // A test outside any suite would have no trait at all.
+            let loose = text.components(separatedBy: "\n").filter { $0.hasPrefix("@Test") }
+            #expect(loose.isEmpty, "\(file.lastPathComponent) has a test outside a suite")
+        }
+        #expect(suites >= 7, "found only \(suites) suites")
+        // No other test folder uses AppKit or SwiftUI.
+        for file in Self.files() where file.path.contains("/Tests/") && !file.path.contains("/Tests/WindowLayoutTests/") {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            #expect(!text.contains("import AppKit") && !text.contains("import SwiftUI"), "\(file.lastPathComponent) uses AppKit or SwiftUI outside the guarded folder")
+        }
+    }
+
     /// Proves the scan can fail (W17): a planted file that orders a window front is caught.
     @Test func theScanCatchesAPlantedWindow() throws {
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WIGGLEROOM_TEST_TMP"] ?? NSTemporaryDirectory(), isDirectory: true)
@@ -190,7 +227,20 @@ import WiggleroomWindows
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let planted = dir.appendingPathComponent("Planted.swift")
         try "w.orderFrontRegardless(); NSApp.activate(ignoringOtherApps: true)".write(to: planted, atomically: false, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: dir) }
         #expect(Self.hits(in: [planted], allowed: Self.allowed) == ["Planted.swift: orderFront", "Planted.swift: activate("])
+        // The quieter ways, one at a time: a menu bar item, a menu, a panel, a modal session,
+        // a popover call split over two lines, and starting another program that shows things.
+        let quiet = ["NSStatusBar.system.statusItem(withLength: 20)": "NSStatusBar", "menu.popUp(positioning: nil, at: .zero, in: v)": "popUp(",
+                     "NSOpenPanel().begin { _ in }": "NSOpenPanel", "NSApp.beginModalSession(for: w)": "beginModalSession",
+                     "p.show(\n    relativeTo: r, of: v, preferredEdge: .minY)": ".show(", "NSApp.setActivationPolicy(.regular)": "setActivationPolicy(",
+                     "p.executableURL = URL(fileURLWithPath: \"/usr/bin/open\")": "/usr/bin/open", "NSRunningApplication.current.activate(options: [])": "NSRunningApplication"]
+        for (code, word) in quiet {
+            try code.write(to: planted, atomically: false, encoding: .utf8)
+            #expect(Self.hits(in: [planted], allowed: Self.allowed).contains("Planted.swift: \(word)"), "not caught: \(code)")
+        }
+        try "let ok = model.toolDisplays.map(\\.tool)".write(to: planted, atomically: false, encoding: .utf8)
+        #expect(Self.hits(in: [planted], allowed: Self.allowed) == [], "ordinary code must not be flagged")
         // An allowed name only helps the file that really has it.
         #expect(Self.hits(in: [planted], allowed: ["Planted.swift"]) == [])
     }

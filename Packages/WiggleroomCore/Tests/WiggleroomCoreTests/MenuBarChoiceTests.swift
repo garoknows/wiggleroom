@@ -106,9 +106,15 @@ import Testing
                     // The same rule one level down: the pick is the pinned tool or nothing.
                     let pick = choice.pick(from: tools)
                     #expect(pick == nil || pick?.tool == pinned, "\(what): picked \(String(describing: pick?.tool))")
-                    // And the popover never puts another tool's mark on: its top row is not "the menu bar's tool".
+                    // The popover: a pinned tool that is connected is the top block, with or
+                    // without numbers, and the pin can always be undone there.
                     let plan = choice.popoverPlan(tools: tools, waiting: connected.filter { c in !tools.contains { $0.tool == c } })
                     #expect(plan.showsPicker, "\(what): a pin must always be undoable from the popover")
+                    switch missing {
+                    case .notConnected: #expect(plan.pinnedWaiting == nil && !plan.tools.contains { $0.tool == pinned }, "\(what): \(plan)")
+                    case .connectedNoFile: #expect(plan.pinnedWaiting == pinned, "\(what): the top block is \(String(describing: plan.pinnedWaiting))")
+                    case .noLimits, .weekResetPassed: #expect(plan.pinnedWaiting == nil && plan.tools.first?.tool == pinned, "\(what): the top row is \(String(describing: plan.tools.first?.tool))")
+                    }
                     checked += 1
                 }
             }
