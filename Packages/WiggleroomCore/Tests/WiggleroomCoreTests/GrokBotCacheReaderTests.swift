@@ -230,6 +230,41 @@ import Testing
         #expect(GrokBotCacheReader.readCapped(h2.paths.cacheFolder.appendingPathComponent(name), maxBytes: 4096) == .unreadable)
     }
 
+    /// Fixed examples from the base32 standard (RFC 4648), so the decoder isn't only checked
+    /// against the tests' own encoder.
+    @Test func base32MatchesTheStandardsExamples() {
+        for (encoded, plain) in [("my", "f"), ("mzxq", "fo"), ("mzxw6", "foo"), ("mzxw6yq", "foob"), ("mzxw6ytb", "fooba"), ("mzxw6ytboi", "foobar"), ("MZXW6YTBOI", "foobar")] {
+            #expect(GrokBotCacheReader.base32Decode(encoded.utf8).map { String(decoding: $0, as: UTF8.self) } == plain, "\(encoded)")
+            #expect(Self.base32(plain) == encoded.lowercased())
+        }
+        #expect(GrokBotCacheReader.base32Decode("mzxw6ytb0i".utf8) == nil)   // 0, 1, 8 and 9 aren't in the alphabet
+        #expect(GrokBotCacheReader.base32Decode("mzxw6===".utf8) == nil)
+        #expect(GrokBotCacheReader.base32Decode("".utf8) == nil)
+    }
+
+    /// The cache folder itself must be a real folder. A link to somewhere else is never followed.
+    @Test func aLinkedCacheFolderIsNeverRead() throws {
+        let elsewhere = makeTempHome()
+        try Data(Self.cache(readAt: now, reset: Self.ms(now.addingTimeInterval(86400))).utf8)
+            .write(to: elsewhere.appendingPathComponent(Self.base32(Self.usageName) + ".blob"))
+        let h = GrokHome(cacheFolder: false)
+        try FileManager.default.createSymbolicLink(at: h.paths.cacheFolder, withDestinationURL: elsewhere)
+        let rec = Recorder()
+        let r = GrokBotCacheReader.read(paths: h.paths, now: now, open: rec.open)
+        #expect(r.status == .waiting)
+        #expect(r.usage == nil)
+        #expect(rec.opened == [])
+    }
+
+    /// An empty file is one Grok Bot is still writing: wait for it, don't call it a new format.
+    @Test func anEmptyCacheIsWaitingNotFormatChanged() {
+        let h = GrokHome()
+        h.blob(Self.usageName, "")
+        let r = read(h)
+        #expect(r.status == .waiting)
+        #expect(r.usage == nil)
+    }
+
     // MARK: The size cap (D202 condition 2)
 
     @Test func theCapIsSmall() {
@@ -275,7 +310,7 @@ import Testing
     }
 
     @Test(arguments: [
-        "", "   ", "not json at all", "[]", "3", #"{"schemaVersion":3"#,
+        "   ", "not json at all", "[]", "3", #"{"schemaVersion":3"#,
         #"{"schemaVersion":3,"value":"text"}"#,
         #"{"schemaVersion":3,"value":{"reading":"text"}}"#,
         #"{"schemaVersion":3,"value":{"reading":[1,2]}}"#,
@@ -583,6 +618,57 @@ import Testing
         #expect(GrokStatusText.text(connected: true, installed: true, status: .noPlanLimits, watching: true, hasNumbers: false) == GrokStatusText.noPlanLimits)
         // A format change keeps the last numbers but says so.
         #expect(GrokStatusText.text(connected: true, installed: true, status: .formatChanged, watching: true, hasNumbers: true) == GrokStatusText.formatChanged)
+    }
+}
+
+/// Which Grok numbers the app keeps after each read (`GrokPolicy`).
+@Suite struct GrokPolicyTests {
+    let now = date(2027, 1, 14, 14, 45, tz: vegas)
+
+    func usage(_ percent: Double, age: TimeInterval) -> UsageSnapshot {
+        UsageSnapshot(updatedAt: now.addingTimeInterval(-age), limits: [LimitWindow(id: "seven_day", usedPercent: percent, resetsAt: now.addingTimeInterval(3 * 86400), label: "This week", windowMinutes: 10080)])
+    }
+
+    @Test func aNewerGoodReadingReplacesTheOldOne() {
+        let old = usage(37.5, age: 600), new = usage(41.2, age: 30)
+        #expect(GrokPolicy.keep(current: old, reading: GrokReading(status: .ok, usage: new), now: now) == new)
+        #expect(GrokPolicy.keep(current: nil, reading: GrokReading(status: .ok, usage: new), now: now) == new)
+    }
+
+    /// Lesson 12: a failed, empty or older read never replaces good numbers.
+    @Test func aFailedOrOlderReadKeepsTheGoodNumbers() {
+        let good = usage(37.5, age: 60)
+        for status in [GrokStatus.waiting, .formatChanged, .notInstalled] {
+            #expect(GrokPolicy.keep(current: good, reading: GrokReading(status: status), now: now) == good, "\(status)")
+        }
+        #expect(GrokPolicy.keep(current: good, reading: GrokReading(status: .ok, usage: usage(12, age: 3600)), now: now) == good)
+        // Implausible numbers (a percent over 100) are refused too.
+        #expect(GrokPolicy.keep(current: good, reading: GrokReading(status: .ok, usage: usage(250, age: 10)), now: now) == good)
+        #expect(GrokPolicy.keep(current: nil, reading: GrokReading(status: .waiting), now: now) == nil)
+    }
+
+    /// "No plan limit" is a real answer about the account in use now, so an earlier percent
+    /// (perhaps another account's) must not stay on screen.
+    @Test func noPlanLimitClearsTheNumbers() {
+        #expect(GrokPolicy.keep(current: usage(37.5, age: 60), reading: GrokReading(status: .noPlanLimits), now: now) == nil)
+    }
+}
+
+/// Grok alerts use the same thresholds and wording as the other tools.
+@Suite struct GrokAlertTests {
+    @Test func grokGetsItsOwnAlertOncePerWeek() throws {
+        let now = date(2027, 1, 14, 14, 45, tz: vegas)
+        let reset = date(2027, 1, 18, 9, tz: utc)
+        let grok = ToolSnapshot(tool: .grok, usage: UsageSnapshot(updatedAt: now, limits: [LimitWindow(id: "seven_day", usedPercent: 91.2, resetsAt: reset, label: "This week", windowMinutes: 10080)]))
+        let claude = ToolSnapshot(tool: .claudeCode, usage: UsageSnapshot(updatedAt: now, limits: [LimitWindow(id: "seven_day", usedPercent: 41, resetsAt: reset)]))
+        let first = AlertPlanner.evaluate(tools: [claude, grok], settings: .default, record: AlertRecord(), now: now)
+        #expect(first.alerts.map(\.tool) == [.grok])
+        let alert = try #require(first.alerts.first)
+        #expect(alert.title == "Grok: 92% of your weekly limit used.")
+        #expect(alert.body(context: DisplayContext(now: now, timeZone: TimeZone(identifier: vegas)!, clock: .twelveHour)) == "Resets Monday 1:00 AM.")
+        #expect(alert.identifier == "grok-seven_day")
+        // The same week again: nothing more.
+        #expect(AlertPlanner.evaluate(tools: [claude, grok], settings: .default, record: first.record, now: now.addingTimeInterval(600)).alerts.isEmpty)
     }
 }
 

@@ -1,6 +1,6 @@
 # How Wiggleroom is built
 
-A short map of the app as it is today, kept up to date at every build phase. 0.2.3 is the released version. The 0.3.0 work in progress adds Grok as a third tool: its reader and its popover row are built, and the parts marked *planned* aren't built yet (picking the menu bar's tool from the popover, and Grok in the widgets and alerts).
+A short map of the app as it is today, kept up to date at every build phase. 0.2.3 is the released version. The 0.3.0 work in progress adds Grok as a third tool: its reader and its popover row are built, and the parts marked *planned* aren't built yet (picking the menu bar's tool from the popover, and Grok in the widgets).
 
 ## Overview
 
@@ -41,7 +41,7 @@ flowchart TD
    - **Grok:** the cache sits next to Grok Bot's cached conversations, and its file name holds the account's sign-in ID. So the reader finds it by matching names in code, keeps no name, opens only that one file (read-only, at most 64 KB), and decodes only three numbers and one yes or no (whether the plan has an included limit). The file is internal to Grok Bot and not documented by xAI, so its version number is checked: a version or shape Wiggleroom doesn't know shows "format changed", never a guessed number.
    - Nothing else from those files is kept, logged or shown.
 5. **The last good snapshot is kept.** A failed or empty read never replaces good numbers. Old numbers show an "As of" time that turns amber, then dims.
-6. **The widgets' file is written.** One snapshot per connected tool, written atomically to the App Group folder. Grok isn't written there yet (planned), so widgets and alerts still cover Claude Code and Codex only.
+6. **The widgets' file is written.** One snapshot per connected tool, written atomically to the App Group folder. Grok isn't written there yet (planned), so widgets still cover Claude Code and Codex only.
 7. **The screen updates.** The menu bar shows the tool picked in Settings ("Highest of my tools" by default, which can be Grok). That tool is also the popover's top row. The popover lists every connected tool, Grok included.
 8. **Alerts.** At the thresholds the user sets, at most one per level, tool and window.
 
@@ -86,11 +86,12 @@ Nothing goes to a server: the app, helper and widgets contain no network or Keyc
 | 2 | The tool changes its log or cache format | Last good numbers, "As of" going stale, "needs an update" in Settings | An app update | `CodexReaderTests.swift`, `GrokBotCacheReaderTests.swift` |
 | 2 | Signed in without plan limits (API key, or no included limit) | A plain sentence, never 0% | None needed | `CodexReaderTests.swift`, `GrokBotCacheReaderTests.swift` |
 | 2 | Grok's cache has a reading but no percent | "needs an update", never 0% | An app update | `GrokBotCacheReaderTests.swift` |
+| 2 | Grok says the account has no included limit, after showing numbers | The old percent is dropped, and Settings says so | Numbers return with the next reading that has a limit | `GrokBotCacheReaderTests.swift` (`GrokPolicyTests`) |
 | 2 | Grok Bot hasn't run for over a week | Last good numbers, dimmed | Numbers return when Grok Bot next updates | `GrokBotCacheReaderTests.swift` |
 | 3 | A watcher dies (sleep, a deleted folder) | The popover footer says what isn't watched | Self-check every minute and on wake | `PopoverTests.swift` (footer lines); the restart itself is a real-Mac check |
 | 4 | A half-written or huge log line | Nothing changes | Skipped, the next read tries again | `CodexReaderTests.swift` |
 | 4 | A log full of private text | Only numbers ever leave the reader | By design | `CodexReaderTests.swift` (fake-secrets test) |
-| 4 | Grok's cache file name holds the account ID, and its neighbours are conversations | No name and no other file ever leaves the reader or gets opened | By design | `GrokBotCacheReaderTests.swift` (fake account ID and conversation files, and a count of every file opened) |
+| 4 | Grok's cache file name holds the account ID, and its neighbours are conversations | No name and no other file ever leaves the reader or gets opened | By design | `GrokBotCacheReaderTests.swift` (fake account ID and conversation files, and a record of every file the reader asks to open) |
 | 4 | A link, a folder or an oversized file where Grok's cache should be | Nothing is read | The next good cache is read | `GrokBotCacheReaderTests.swift` |
 | 5 | Implausible numbers or times | Ignored | The last good snapshot stays | `PolicyTests.swift` |
 | 6 | No App Group (unsigned build) | Widgets show no numbers | A signed build | `ConnectionTests.swift` |

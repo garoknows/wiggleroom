@@ -195,17 +195,19 @@ final class AppModel: WindowModel {
 
     /// Runs the Grok reader. New good numbers replace the old ones; a failed read never does
     /// (lesson 12), so a format change keeps the last numbers and lets "as of" go stale.
-    /// In 0.3.0's first slice Grok shows in the popover and the menu bar only: the widgets and
-    /// alerts get it once the three-tool widget layout is proven (Phase 3).
+    /// In 0.3.0's first slice Grok shows in the popover, the menu bar and alerts: the widgets
+    /// get it once the three-tool widget layout is proven (Phase 3).
     func refreshGrok() {
         guard grokConnected else { return }
         now = Date()
         let reading = GrokBotCacheReader.read(paths: grokPaths, now: now)
         if reading.status != grokStatus { grokStatus = reading.status }
-        if let usage = reading.usage, SnapshotPolicy.shouldReplace(current: grokSnapshot, with: usage, now: now) {
-            grokSnapshot = usage
-            try? GrokStore.save(usage, paths: paths)
+        let kept = GrokPolicy.keep(current: grokSnapshot, reading: reading, now: now)
+        if kept != grokSnapshot {
+            grokSnapshot = kept
+            if let kept { try? GrokStore.save(kept, paths: paths) } else { GrokStore.remove(paths: paths) }
         }
+        evaluateAlerts()
     }
 
     func connectGrok() {
@@ -340,6 +342,7 @@ final class AppModel: WindowModel {
         var tools: [ToolSnapshot] = []
         if let snapshot { tools.append(ToolSnapshot(tool: .claudeCode, usage: snapshot)) }
         if codexConnected, let codexSnapshot { tools.append(ToolSnapshot(tool: .codex, usage: codexSnapshot)) }
+        if grokConnected, let grokSnapshot { tools.append(ToolSnapshot(tool: .grok, usage: grokSnapshot)) }
         let result = AlertPlanner.evaluate(tools: tools, settings: alerts, record: record, now: Date())
         if result.record != record, let d = try? JSONEncoder().encode(result.record) { defaults.set(d, forKey: Keys.alertRecord) }
         for alert in result.alerts {

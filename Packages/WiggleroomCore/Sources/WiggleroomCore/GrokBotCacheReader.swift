@@ -83,7 +83,9 @@ public enum GrokBotCacheReader {
         switch open(file, maxBytes) {
         case .unreadable: return GrokReading(status: .waiting)   // gone again, or being replaced right now
         case .tooLarge: return GrokReading(status: .formatChanged)
-        case .data(let data): return reading(from: data, now: now)
+        case .data(let data):
+            // An empty file is one Grok Bot is still writing.
+            return data.isEmpty ? GrokReading(status: .waiting) : reading(from: data, now: now)
         }
     }
 
@@ -98,6 +100,9 @@ public enum GrokBotCacheReader {
     /// file dates are looked at. With several (one per account), the one written last wins, so
     /// only one file is ever opened. Folders and symlinks are skipped.
     static func cacheFile(in folder: URL) -> URL? {
+        // The cache folder must be a real folder: a link to somewhere else is never followed.
+        var folderInfo = stat()
+        guard lstat(folder.path, &folderInfo) == 0, (folderInfo.st_mode & S_IFMT) == S_IFDIR else { return nil }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         var best: (URL, timespec)?
         for name in names where isCacheName(name) {
@@ -216,6 +221,25 @@ public enum GrokBotCacheReader {
         let week = LimitWindow(id: LimitKind.weekly, usedPercent: clamped, outOfRange: clamped != percent, resetsAt: reset,
                                label: WindowNaming.label(windowMinutes: 10080), windowMinutes: 10080)
         return GrokReading(status: .ok, usage: UsageSnapshot(updatedAt: min(readAt, now), limits: [week]))
+    }
+}
+
+/// Which Grok numbers the app keeps after a read.
+public enum GrokPolicy {
+    /// - A good, newer reading replaces the old numbers.
+    /// - A failed, empty or older read never does (lesson 12): the old numbers stay and go stale.
+    /// - "No plan limit" is a real answer about the account in use now, so earlier numbers
+    ///   (perhaps another account's) are dropped instead of staying on screen.
+    public static func keep(current: UsageSnapshot?, reading: GrokReading, now: Date) -> UsageSnapshot? {
+        switch reading.status {
+        case .noPlanLimits:
+            return nil
+        case .ok:
+            if let usage = reading.usage, SnapshotPolicy.shouldReplace(current: current, with: usage, now: now) { return usage }
+            return current
+        case .notInstalled, .waiting, .formatChanged:
+            return current
+        }
     }
 }
 
