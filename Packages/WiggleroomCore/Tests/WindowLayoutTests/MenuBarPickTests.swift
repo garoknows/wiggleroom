@@ -128,8 +128,10 @@ import WiggleroomWindows
         #expect(model.menuBarChoice == .highest)
     }
 
-    /// Whether this macOS delivers a mouse click to a SwiftUI button in a window that was never
-    /// shown. It does on macOS 27 (the build Mac); it did not on CI's runner (Dec 9, 2026).
+    /// Whether this test run delivers a mouse click to a SwiftUI button in a window that was
+    /// never shown. Seen on Dec 9, 2026: it does when the tests run where there is no screen at
+    /// all (the direct runner inside a sandboxed shell). It does not under `swift test` in a
+    /// session with a screen, on the build Mac or on CI.
     static func clicksReachUnshownWindows() -> Bool {
         final class Counter { var presses = 0 }
         let counter = Counter()
@@ -152,11 +154,12 @@ import WiggleroomWindows
 
     /// A real mouse click on a mark, and one on the row's text, handed to the popover's view in a
     /// window that is never shown: each makes that tool the menu bar's tool.
-    /// Where the system doesn't deliver such clicks at all (checked first with a plain button),
-    /// this test says so and checks nothing: it is a local check, not one CI can make.
+    /// Where such clicks aren't delivered at all (checked first with a plain button), this test
+    /// says so and checks nothing. So it is an extra check in runs without a screen, not one CI
+    /// makes: on CI the wiring is covered by `pickingSetsTheModelsChoice` and the marks' probes.
     @Test func clickingAMarkOrARowPicksThatTool() throws {
         guard Self.clicksReachUnshownWindows() else {
-            print("NOTE clickingAMarkOrARowPicksThatTool: this macOS doesn't deliver clicks to a window that isn't shown, so nothing was checked here.")
+            print("NOTE clickingAMarkOrARowPicksThatTool: this run doesn't deliver clicks to a window that isn't shown, so nothing was checked here.")
             return
         }
         let model = PreviewStates.threeTools()
