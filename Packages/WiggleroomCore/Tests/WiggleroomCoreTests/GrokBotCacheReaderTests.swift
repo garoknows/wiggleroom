@@ -705,7 +705,7 @@ import Testing
         #expect(MenuBarChoice.highest.pick(from: grokAhead)?.tool == .grok)
         #expect(MenuBarChoice.highest.popoverOrder(grokAhead).map(\.tool) == [.grok, .claudeCode, .codex])
         // Pinned to Claude Code, the popover keeps all three.
-        #expect(MenuBarChoice.claudeCode.popoverOrder(grokAhead).map(\.tool) == [.claudeCode, .grok, .codex])
+        #expect(MenuBarChoice.tool(.claudeCode).popoverOrder(grokAhead).map(\.tool) == [.claudeCode, .grok, .codex])
     }
 
     @Test func theWidgetsFileRoundTripsGrokAndOlderVersionsSkipIt() throws {

@@ -77,7 +77,7 @@ if args.first == "--iconset", args.count == 2 {
         twoWarning.codexDisplay = UsageFormatter.display(codexWarn, context: DisplayContext(now: realNow))
         // Menu bar pinned to Claude Code: Claude Code is the top row although Codex's weekly is higher.
         let pinned = PreviewWindowModel(display: liveBoth); pinned.codexConnected = true; pinned.codexDisplay = liveCodex
-        pinned.menuBarChoice = .claudeCode
+        pinned.menuBarChoice = .tool(.claudeCode)
         // Codex connected but not watched: the footer gets a line for it.
         let notWatched = PreviewWindowModel(display: liveBoth); notWatched.codexConnected = true; notWatched.codexDisplay = liveCodex
         notWatched.codexWatching = false

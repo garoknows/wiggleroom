@@ -44,14 +44,13 @@ final class MenuBarController {
 
     private func updateButton() {
         guard let button = item?.button else { return }
-        let tools = model.toolDisplays
-        let picked = model.menuBarChoice.pick(from: tools)
-        let row = picked?.display.primary
-        let text = MenuBarText.make(choice: model.menuBarChoice, picked: picked)
-        button.image = Self.gauge(fraction: (row?.percent == nil ? 0 : row!.usedPercent) / 100)
-        button.title = text.title
-        button.toolTip = text.tooltip
-        button.setAccessibilityLabel(text.tooltip)
+        // One tested function decides everything shown here (MenuBarState): a pinned tool
+        // without numbers gets an empty gauge and a dash, never another tool's percent.
+        let state = MenuBarState.make(choice: model.menuBarChoice, tools: model.toolDisplays, connected: model.connectedTools)
+        button.image = Self.gauge(fraction: state.gaugeFraction)
+        button.title = state.title
+        button.toolTip = state.tooltip
+        button.setAccessibilityLabel(state.tooltip)
     }
 
     @objc private func toggle() {

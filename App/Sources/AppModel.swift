@@ -60,7 +60,7 @@ final class AppModel: WindowModel {
 
     init() {
         showMenuBar = defaults.bool(forKey: Keys.menuBar)   // off by default (PRD section 5)
-        menuBarChoice = defaults.string(forKey: Keys.menuBarChoice).flatMap(MenuBarChoice.init(rawValue:)) ?? .default
+        menuBarChoice = MenuBarChoice.stored(defaults.string(forKey: Keys.menuBarChoice))
         codexConnected = defaults.bool(forKey: Keys.codexConnected)   // off until the user connects
         grokConnected = defaults.bool(forKey: Keys.grokConnected)     // off until the user connects
         if let d = defaults.data(forKey: Keys.alerts), let a = try? JSONDecoder().decode(AlertSettings.self, from: d) {

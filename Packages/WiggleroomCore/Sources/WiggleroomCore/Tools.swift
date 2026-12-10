@@ -151,28 +151,62 @@ public struct ToolDisplay: Equatable, Sendable, Identifiable {
     }
 }
 
-/// What the menu bar item shows.
-public enum MenuBarChoice: String, CaseIterable, Codable, Sendable {
+/// What the menu bar item shows: the highest of the tools (automatic), or one tool the user picked
+/// ("pinned"). The list is built from `Tool`, so a tool added later joins it on its own (0.3).
+public enum MenuBarChoice: Hashable, Sendable {
     /// The weekly percent of whichever connected tool is closest to its limit (the default).
     case highest
-    case claudeCode = "claude-code"
-    case codex
+    /// One tool, picked by the user. It always wins: see `MenuBarState`.
+    case tool(Tool)
 
     public static let `default` = MenuBarChoice.highest
+
+    /// "Highest of my tools", then every tool in the usual order.
+    public static var allCases: [MenuBarChoice] { [.highest] + Tool.allCases.map(MenuBarChoice.tool) }
+
+    /// The pinned tool, or nil for "Highest of my tools".
+    public var tool: Tool? {
+        if case .tool(let t) = self { return t }
+        return nil
+    }
 
     public var title: String {
         switch self {
         case .highest: "Highest of my tools"
-        case .claudeCode: Tool.claudeCode.displayName
-        case .codex: Tool.codex.displayName
+        case .tool(let t): t.displayName
         }
     }
 
+    /// What is saved in the preferences: "highest" or the tool's own id. 0.2 saved the same
+    /// words ("highest", "claude-code", "codex"), so an upgrade keeps the choice.
+    public var rawValue: String {
+        switch self {
+        case .highest: "highest"
+        case .tool(let t): t.rawValue
+        }
+    }
+
+    public init?(rawValue: String) {
+        if rawValue == "highest" {
+            self = .highest
+        } else if let tool = Tool(rawValue: rawValue) {
+            self = .tool(tool)
+        } else {
+            return nil
+        }
+    }
+
+    /// The saved choice. A missing value, or a tool this version doesn't have (removed in a
+    /// later version, or saved by a newer one), is "Highest of my tools".
+    public static func stored(_ raw: String?) -> MenuBarChoice {
+        raw.flatMap(MenuBarChoice.init(rawValue:)) ?? .default
+    }
+
     /// The tool whose weekly row the menu bar shows, or nil when that tool has no numbers.
+    /// A pinned tool is never replaced by another one.
     public func pick(from tools: [ToolDisplay]) -> ToolDisplay? {
         switch self {
-        case .claudeCode: return tools.first { $0.tool == .claudeCode }
-        case .codex: return tools.first { $0.tool == .codex }
+        case .tool(let t): return tools.first { $0.tool == t }
         case .highest:
             // The first tool of the "Highest of my tools" order, which the popover uses too.
             return ToolDisplay.highestFirst(tools).first
@@ -180,16 +214,95 @@ public enum MenuBarChoice: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// The menu bar item's text and tooltip.
+/// One line of the "Menu bar shows" list in Settings.
+public struct MenuBarOption: Equatable, Sendable, Identifiable {
+    public var choice: MenuBarChoice
+    /// "Codex", or "Codex (not connected)".
+    public var title: String
+    /// False for a tool that isn't connected: it is shown greyed and can't be picked.
+    public var enabled: Bool
+    public var id: String { choice.rawValue }
+}
+
+extension MenuBarChoice {
+    /// Every choice, with tools that aren't connected marked "(not connected)" and greyed.
+    public static func options(connected: [Tool]) -> [MenuBarOption] {
+        allCases.map { choice in
+            guard let tool = choice.tool, !connected.contains(tool) else {
+                return MenuBarOption(choice: choice, title: choice.title, enabled: true)
+            }
+            return MenuBarOption(choice: choice, title: "\(choice.title) (not connected)", enabled: false)
+        }
+    }
+
+    /// What VoiceOver says for the mark on a tool's row in the popover.
+    public static func pickLabel(tool: Tool, selected: Bool) -> String {
+        selected ? "Shown in the menu bar" : "Show \(tool.displayName) in the menu bar"
+    }
+
+    /// What VoiceOver says for the popover's "Highest of my tools" control.
+    public static func highestLabel(selected: Bool) -> String {
+        selected ? "Highest of my tools, shown in the menu bar" : "Show the highest of my tools in the menu bar"
+    }
+}
+
+/// Everything the menu bar item shows, worked out in one place so it can be tested: the text
+/// next to the gauge, how full the gauge is, the tooltip, and which tool the number belongs to.
+public struct MenuBarState: Equatable, Sendable {
+    /// " 64%", " \u{2013}" for a pinned tool without numbers, or "" when nothing is connected yet.
+    public var title: String
+    public var tooltip: String
+    /// 0 to 1. Always 0 when no percent is shown.
+    public var gaugeFraction: Double
+    /// The tool whose percent is shown, or nil when no percent is shown.
+    public var tool: Tool?
+
+    /// What a pinned tool without numbers shows instead of a percent.
+    public static let dash = " \u{2013}"
+
+    /// `tools` are the tools that have numbers, `connected` every connected tool.
+    /// The selection always wins (PRD section 4): a pinned tool that is waiting, has no numbers
+    /// or isn't connected shows an empty gauge and a dash. It never shows another tool's percent.
+    public static func make(choice: MenuBarChoice, tools: [ToolDisplay], connected: [Tool]) -> MenuBarState {
+        switch choice {
+        case .highest:
+            // Only this choice picks a tool by itself.
+            guard let top = ToolDisplay.highestFirst(tools).first, let shown = number(of: top) else {
+                return MenuBarState(title: "", tooltip: "Wiggleroom: no numbers yet", gaugeFraction: 0, tool: nil)
+            }
+            return shown
+        case .tool(let pinned):
+            // Only the pinned tool's own entry is ever looked at.
+            let own = tools.first { $0.tool == pinned }
+            if let own, let shown = number(of: own) { return shown }
+            let why: String
+            if !connected.contains(pinned) {
+                why = "isn't connected"
+            } else if own?.display.primary != nil {
+                why = "is waiting for new numbers"   // its limit has reset since the last reading
+            } else {
+                why = "has no numbers yet"
+            }
+            return MenuBarState(title: dash, tooltip: "Wiggleroom: \(pinned.displayName) \(why)", gaugeFraction: 0, tool: nil)
+        }
+    }
+
+    /// One tool's weekly percent (or its first limit's), or nil when it has none to show.
+    private static func number(of t: ToolDisplay) -> MenuBarState? {
+        guard let row = t.display.primary, let pct = row.percent else { return nil }
+        return MenuBarState(title: " \(pct)%", tooltip: "Wiggleroom: \(t.tool.displayName), \(row.title) \(row.percentText)",
+                            gaugeFraction: max(0, min(1, row.usedPercent / 100)), tool: t.tool)
+    }
+}
+
+/// The menu bar item's text and tooltip for one tool (0.2's entry point, kept for its tests).
+/// The app uses `MenuBarState`.
 public enum MenuBarText {
     /// Just the percent: the tooltip names the tool, and the popover's top row is the same tool
     /// (0.2.1). 0.2.0 and 0.2.1 added a C or X tag, removed in 0.2.2 because a lone letter confused people.
     public static func make(choice: MenuBarChoice, picked: ToolDisplay?) -> (title: String, tooltip: String) {
-        guard let picked, let row = picked.display.primary, let pct = row.percent else {
-            let which = choice == .highest ? "" : " from \(choice.title)"
-            return ("", "Wiggleroom: no numbers\(which) yet")
-        }
-        return (" \(pct)%", "Wiggleroom: \(picked.tool.displayName), \(row.title) \(row.percentText)")
+        let state = MenuBarState.make(choice: choice, tools: picked.map { [$0] } ?? [], connected: picked.map { [$0.tool] } ?? [])
+        return (state.title, state.tooltip)
     }
 }
 
@@ -221,6 +334,35 @@ extension MenuBarChoice {
         let ordered = ToolDisplay.highestFirst(tools)
         guard let top = pick(from: tools) else { return ordered }
         return [top] + ordered.filter { $0.tool != top.tool }
+    }
+
+    /// The popover's blocks, top to bottom (0.3).
+    public func popoverPlan(tools: [ToolDisplay], waiting: [Tool]) -> PopoverPlan {
+        let lifted = tool.flatMap { waiting.contains($0) ? $0 : nil }
+        let rest = Tool.allCases.filter { waiting.contains($0) && $0 != lifted }
+        return PopoverPlan(pinnedWaiting: lifted, tools: popoverOrder(tools), waiting: rest,
+                           showsPicker: self != .highest || tools.count + waiting.count >= 2)
+    }
+}
+
+/// The popover's tool blocks in order: the pinned tool first even while it is waiting for
+/// numbers, then the tools with numbers, then the other waiting tools.
+public struct PopoverPlan: Equatable, Sendable {
+    /// The pinned tool, when it is connected but has no numbers yet. It is the top row.
+    public var pinnedWaiting: Tool?
+    /// Tools with numbers: the menu bar's tool first, then the "Highest of my tools" order.
+    public var tools: [ToolDisplay]
+    /// The other connected tools without numbers, in the usual order.
+    public var waiting: [Tool]
+    /// Whether the rows get their marks and the "Highest of my tools" control: with two or more
+    /// connected tools, or whenever a tool is pinned (so a pin can always be undone here).
+    public var showsPicker: Bool
+
+    public init(pinnedWaiting: Tool?, tools: [ToolDisplay], waiting: [Tool], showsPicker: Bool) {
+        self.pinnedWaiting = pinnedWaiting
+        self.tools = tools
+        self.waiting = waiting
+        self.showsPicker = showsPicker
     }
 }
 
