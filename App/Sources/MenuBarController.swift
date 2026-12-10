@@ -62,6 +62,8 @@ final class MenuBarController {
             model.refreshGrok()   // cheap (one small file), so the popover never opens on old Grok numbers
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+            // No focus ring on the top row's mark just because the popover opened (0.3.0).
+            PopoverFocus.didOpen(popover.contentViewController?.view.window)
         }
     }
 

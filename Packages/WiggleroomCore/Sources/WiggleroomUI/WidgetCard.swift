@@ -206,10 +206,28 @@ struct WaitingCard: View {
 public struct MenuBarPicker {
     public var choice: MenuBarChoice
     public var select: (MenuBarChoice) -> Void
+    /// Which mark has the keyboard focus (0.3.0). The popover owns it, so it can take the focus
+    /// (and with it the blue focus ring) off a mark after a click with the pointer.
+    public var focus: FocusState<MenuBarChoice?>.Binding?
 
-    public init(choice: MenuBarChoice, select: @escaping (MenuBarChoice) -> Void) {
+    public init(choice: MenuBarChoice, select: @escaping (MenuBarChoice) -> Void, focus: FocusState<MenuBarChoice?>.Binding? = nil) {
         self.choice = choice
         self.select = select
+        self.focus = focus
+    }
+}
+
+/// Ties a mark's keyboard focus to the popover's record of it, when there is one.
+private struct MarkFocus: ViewModifier {
+    let focus: FocusState<MenuBarChoice?>.Binding?
+    let choice: MenuBarChoice
+
+    func body(content: Content) -> some View {
+        if let focus {
+            content.focused(focus, equals: choice)
+        } else {
+            content
+        }
     }
 }
 
@@ -224,6 +242,9 @@ struct PickMark: View {
     /// "grok" or "highest": the layout tests find the mark by it.
     let name: String
     let palette: Palette
+    /// What this mark picks, and the popover's record of which mark has the keyboard focus.
+    var choice: MenuBarChoice = .highest
+    var focus: FocusState<MenuBarChoice?>.Binding? = nil
     let action: () -> Void
 
     var body: some View {
@@ -234,6 +255,7 @@ struct PickMark: View {
                 .frame(width: 14, alignment: .leading)
         }
         .buttonStyle(.plain)
+        .modifier(MarkFocus(focus: focus, choice: choice))
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(label)
@@ -252,7 +274,8 @@ struct PickRow<Content: View>: View {
         if let picker {
             let selected = picker.choice == .tool(tool)
             HStack(alignment: .firstTextBaseline, spacing: PickMark.gutter - 14) {
-                PickMark(selected: selected, label: MenuBarChoice.pickLabel(tool: tool, selected: selected), name: tool.rawValue, palette: palette) {
+                PickMark(selected: selected, label: MenuBarChoice.pickLabel(tool: tool, selected: selected), name: tool.rawValue, palette: palette,
+                         choice: .tool(tool), focus: picker.focus) {
                     picker.select(.tool(tool))
                 }
                 content
@@ -279,7 +302,8 @@ public struct HighestOfMyToolsRow: View {
         let p = Palette(scheme)
         let selected = picker.choice == .highest
         HStack(alignment: .firstTextBaseline, spacing: PickMark.gutter - 14) {
-            PickMark(selected: selected, label: MenuBarChoice.highestLabel(selected: selected), name: "highest", palette: p) {
+            PickMark(selected: selected, label: MenuBarChoice.highestLabel(selected: selected), name: "highest", palette: p,
+                     choice: .highest, focus: picker.focus) {
                 picker.select(.highest)
             }
             Text(MenuBarChoice.highest.title).font(.system(size: 11))

@@ -45,6 +45,9 @@ public struct PopoverView<Model: WindowModel>: View {
 /// this same view on its own to check the popover doesn't stretch it.
 public struct PopoverCards<Model: WindowModel>: View {
     @ObservedObject var model: Model
+    /// Which mark has the keyboard focus. Only the Tab key should put it on one (0.3.0).
+    @FocusState private var markFocus: MenuBarChoice?
+    @Environment(\.layoutRecorder) private var recorder
 
     public init(model: Model) {
         self.model = model
@@ -57,7 +60,12 @@ public struct PopoverCards<Model: WindowModel>: View {
 
     /// Picking from the popover sets the model's choice, which the menu bar item follows.
     public var picker: MenuBarPicker {
-        MenuBarPicker(choice: model.menuBarChoice, select: { model.menuBarChoice = $0 })
+        MenuBarPicker(choice: model.menuBarChoice, select: { choice in
+            model.menuBarChoice = choice
+            // A click with the pointer never leaves a focus ring behind. A pick from the
+            // keyboard keeps the focus where it is, so the next key press still works.
+            if PopoverFocus.isPointer(PopoverFocus.currentEvent()) { markFocus = nil }
+        }, focus: $markFocus)
     }
 
     public var body: some View {
@@ -79,5 +87,6 @@ public struct PopoverCards<Model: WindowModel>: View {
                     .layoutProbe("popover: not connected note")
             }
         }
+        .onChange(of: markFocus) { _, now in recorder?.recordFocus(now?.rawValue) }
     }
 }

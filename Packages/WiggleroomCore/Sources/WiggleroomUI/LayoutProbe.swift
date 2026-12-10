@@ -6,8 +6,12 @@ import SwiftUI
 @MainActor
 public final class LayoutRecorder {
     public private(set) var frames: [String: CGRect] = [:]
+    /// Which of the popover's marks has the keyboard focus right now ("grok", "highest"), or nil.
+    /// The focus tests read it: a mark with the keyboard focus is a mark with a focus ring.
+    public private(set) var focusedMark: String?
     public init() {}
     public func record(_ name: String, _ frame: CGRect) { frames[name] = frame }
+    public func recordFocus(_ mark: String?) { focusedMark = mark }
 }
 
 private struct LayoutRecorderKey: EnvironmentKey {
