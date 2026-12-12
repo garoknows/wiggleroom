@@ -1,6 +1,6 @@
 # How Wiggleroom is built
 
-A short map of the app as it is today, kept up to date at every build phase. This page describes 0.3.0, which adds Grok as a third tool (in the popover, the menu bar, the widgets and alerts) and lets you pick the menu bar's tool from the popover.
+A short map of the app as it is today, kept up to date at every build phase. This page describes 0.3.0, which adds Grok as a third tool (in the popover, the menu bar, the widgets and alerts), lets you pick the menu bar's tool from the popover with a click or the Tab key, can show two numbers in the menu bar, and has the squiggle as its mark.
 
 ## Overview
 
@@ -17,8 +17,8 @@ flowchart LR
     A -- "one snapshot per connected tool" --> G["App Group: snapshots.json<br/>(+ snapshot.json for 0.1)"]
     G --> W["Widgets"]
     A --> M["Menu bar item + popover"]
-    P["Menu bar shows:<br/>Highest of my tools, or the tool you pick"] --> M
-    M -- "click a tool's row" --> P
+    P["Menu bar shows:<br/>Highest of my tools, or the tool you pick<br/>(one number, or a left and a right pick)"] --> M
+    M -- "click a tool's row, or press Tab" --> P
   end
 ```
 
@@ -47,11 +47,16 @@ flowchart TD
    - **The widget's Tool setting:** Claude Code, Codex, Grok or All tools.
    - **All tools, medium size:** two tools get a row each with the reset time on its own line. Three tools get compact rows, with the reset time next to the tool's name, because three of the roomier rows don't fit the widget's 332 x 138 points. The reset text shortens before anything is cut off.
    - **An older widget** (0.2) skips a tool it doesn't know, so a downgrade keeps working.
-7. **The screen updates.** The popover lists every connected tool, Grok included. The menu bar shows one percent:
+7. **The screen updates.** The popover lists every connected tool, Grok included. The menu bar shows Wiggleroom's squiggle and one percent, or two percents with the squiggle between them:
    - **Which tool:** "Highest of my tools" by default, or one tool you pick ("pinned"). You pick it by clicking a tool's row in the popover (the row gets a checkmark), or in Settings under "Menu bar shows". The list is built from the app's tool list, so a tool added later joins it by itself. The choice is saved in the app's settings.
-   - **The selection always wins:** a pinned tool that is waiting, has no numbers or isn't connected shows an empty gauge and a dash, and the tooltip says why. It never shows another tool's percent. Only "Highest of my tools" picks a tool by itself. One function (`MenuBarState`) works out the text, the gauge and the tooltip, so this rule is tested in one place.
-   - **The popover's top row** is the menu bar's tool, even while that tool waits for numbers.
-   - **No focus ring you didn't ask for:** with "Keyboard navigation" on, macOS gives the keyboard focus to a window's first control when it opens, which put a blue ring on the top row's mark. Right after showing the popover the app takes the focus off again (`PopoverFocus`). A mark keeps the keyboard focus only when a key press put it there, so a focus macOS hands out a moment later is given back too, and so is the focus after a click with the pointer. The Tab key still starts at the top mark, and VoiceOver's own cursor is not affected.
+   - **Tab switches it:** with the popover open, Tab or the Down arrow moves the pick to the next choice and the menu bar changes at once; Shift-Tab or the Up arrow goes back. The order is fixed (Highest of my tools, Claude Code, Codex, Grok), wraps around and skips tools that aren't connected. Each press is saved and announced to VoiceOver. A table of keys (`PopoverKeys`) decides what a key does, and the rules for the order live in `MenuBarCycle`, so both are tested without the app. Settings (Command-comma), Check Again (Command-R), Quit (Command-Q) and Escape have keys of their own, because Tab no longer walks through the buttons.
+   - **The rows hold still while the popover is open:** the app notes the pick as the popover opens, and the rows keep that order until the next opening. A pick made meanwhile moves the checkmark, not the rows.
+   - **Two numbers:** Settings > Menu bar > Show: Two numbers adds a right pick. The menu bar then shows `left ⌇ right` as one picture (`MenuBarArt`), and the popover marks the two rows with a small L and R. Tab changes the left pick and skips the right one; Option-Tab changes the right pick. The two sides never hold the same pick: picking the other side's tool swaps them. Going back to one number drops the right pick.
+   - **The selection always wins:** a pinned tool that is waiting, has no numbers or isn't connected shows a dash, and the tooltip says why. It never shows another tool's percent. Only "Highest of my tools" picks a tool by itself. One function (`MenuBarState`) works out the text and the tooltip, so this rule is tested in one place. With two numbers each side follows the rule by itself.
+   - **The popover's top row** is the menu bar's tool as it was when the popover opened, even while that tool waits for numbers.
+   - **No focus ring you didn't ask for:** with "Keyboard navigation" on, macOS gives the keyboard focus to a window's first control when it opens, which put a blue ring on the top row's mark. Right after showing the popover the app takes the focus off again (`PopoverFocus`). A mark keeps the keyboard focus only when a key press put it there, so a focus macOS hands out a moment later is given back too, and so is the focus after a click with the pointer. Since Tab switches the menu bar's pick instead of moving the focus, no key press puts a ring on a tool's row any more: the checkmark shows the pick. VoiceOver's own cursor is not affected.
+   - **The mark:** one squiggle, a bold line with two gentle bends, in black and white only. The same numbers (`Squiggle`) draw the app icon (white on a black rounded square), the menu bar picture (a template image, so macOS colors it for light, dark and tinted bars), the mark inside the app (in the text color) and `site/icon.svg`.
+   - **Links:** Settings has the only links (Support Wiggleroom, Releases, help). Each is a fixed github.com address that opens in the browser. The app itself still has no network code.
 8. **Alerts.** At the thresholds the user sets, at most one per level, tool and window.
 
 ## Appendix A: Placement
@@ -65,7 +70,7 @@ flowchart TD
 | Grok's last good numbers | `grok.json` in the same folder, 0600 | Survive a restart without re-reading Grok Bot's cache | Your user account |
 | Which tools are connected (Codex, Grok) | The app's user defaults | Connecting is an opt-in, remembered across relaunches | Your user account |
 | Grok Bot's weekly-usage cache | Grok Bot's own folder under `~/Library/Application Support/`, owned by Grok Bot | Read-only, never changed, moved or locked. Only that one file is opened | Grok Bot, and Wiggleroom when connected |
-| Settings and choices (alerts, menu bar on or off, which tool the menu bar shows) | The app's user defaults | Remembered across relaunches. The menu bar's tool is saved as one word (`highest` or the tool's id) | Your user account |
+| Settings and choices (alerts, menu bar on or off, which tool or two tools the menu bar shows) | The app's user defaults | Remembered across relaunches. Each pick is saved as one word (`highest` or the tool's id). The right pick is saved only while two numbers are shown | Your user account |
 
 Nothing goes to a server: the app, helper and widgets contain no network or Keychain code, and CI checks that.
 
@@ -107,8 +112,11 @@ Nothing goes to a server: the app, helper and widgets contain no network or Keyc
 | 4 | A link, a folder or an oversized file where Grok's cache should be | Nothing is read | The next good cache is read | `GrokBotCacheReaderTests.swift` |
 | 5 | Implausible numbers or times | Ignored | The last good snapshot stays | `PolicyTests.swift` |
 | 6 | No App Group (unsigned build) | Widgets show no numbers | A signed build | `ConnectionTests.swift` |
-| 7 | The pinned tool is waiting, has no numbers or isn't connected | An empty gauge and a dash in the menu bar, with the reason in the tooltip. Never another tool's percent | Its percent shows as soon as it has one, or pick another tool in the popover | `MenuBarChoiceTests.swift` (every tool, every way of having no number, every mix of the other tools) |
-| 7 | macOS gives the keyboard focus to the popover's first control as it opens (Keyboard navigation on) | No focus ring until you press Tab | By design: the app clears the focus right after showing the popover, and a mark keeps it only after a key press | `PopoverFocusTests.swift` (which mark has the focus, in a window that is never shown). These tests only really run where there is no screen, so not on CI; the real ring is a real-Mac check |
+| 7 | The pinned tool is waiting, has no numbers or isn't connected | A dash in the menu bar, with the reason in the tooltip. Never another tool's percent. With two numbers, a dash on that side only | Its percent shows as soon as it has one, or pick another tool in the popover | `MenuBarChoiceTests.swift` (every tool, every way of having no number, every mix of the other tools), `MenuBarSidesTests.swift` (every pair of picks) |
+| 7 | Tab is pressed with one connected tool, or with every other choice taken by the other side | Nothing changes | By design | `MenuBarSidesTests.swift`, `PolishTests.swift` |
+| 7 | The saved right pick is unknown, or the same as the left | Two numbers with a different right pick, never the same one twice | By design | `MenuBarSidesTests.swift` |
+| 7 | Two numbers at their widest (`100% ⌇ 100%`) | Both numbers and the squiggle, nothing cut off, no wider than the digits plus the squiggle | By design | `PolishTests.swift` (the picture is measured and its ink checked) |
+| 7 | macOS gives the keyboard focus to the popover's first control as it opens (Keyboard navigation on) | No focus ring on any tool's row | By design: the app clears the focus right after showing the popover, and Tab moves the pick, not the focus | `PopoverFocusTests.swift`, `PolishTests.swift` (which mark has the focus, in a window that is never shown, also after Tab presses). These tests only really run where there is no screen, so not on CI; the real ring is a real-Mac check |
 | 6 | Three tools in the medium widget | Three compact rows, nothing cut off | The reset text shortens first | `WidgetTests.swift` (each row measured at 332 x 138, with the longest texts) |
 | 6 | A widget set to a tool with no numbers | The tool's name and "No numbers yet", with where to look in Settings. Never another tool's numbers | Numbers appear once the tool is connected and has some | `WidgetTests.swift` |
 | 7 | The saved choice names a tool this version doesn't have | "Highest of my tools" | By design | `MenuBarChoiceTests.swift` |

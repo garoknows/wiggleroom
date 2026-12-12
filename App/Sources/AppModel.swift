@@ -26,6 +26,19 @@ final class AppModel: WindowModel {
 
     @Published var showMenuBar: Bool { didSet { defaults.set(showMenuBar, forKey: Keys.menuBar); onMenuBarChange?(showMenuBar) } }
     @Published var menuBarChoice: MenuBarChoice { didSet { defaults.set(menuBarChoice.rawValue, forKey: Keys.menuBarChoice) } }
+    /// The right number's pick, or nil for one number (0.3.0). Saved on every change, so a pick
+    /// made with Tab survives a relaunch. Nothing is kept for it while one number is shown.
+    @Published var menuBarRight: MenuBarChoice? {
+        didSet {
+            if let saved = MenuBarSetup(left: menuBarChoice, right: menuBarRight).savedRight {
+                defaults.set(saved, forKey: Keys.menuBarRight)
+            } else {
+                defaults.removeObject(forKey: Keys.menuBarRight)
+            }
+        }
+    }
+    /// The pick the popover's rows were ordered by when it last opened.
+    @Published var popoverOrder: MenuBarChoice?
 
     // Codex (0.2). Connecting is only an opt-in: nothing in Codex changes.
     @Published private(set) var codexConnected: Bool
@@ -54,13 +67,16 @@ final class AppModel: WindowModel {
         static let alertRecord = "alertRecord"
         static let setupDone = "setupDone"
         static let menuBarChoice = "menuBarShows"
+        static let menuBarRight = "menuBarShowsRight"
         static let codexConnected = "codexConnected"
         static let grokConnected = "grokConnected"
     }
 
     init() {
         showMenuBar = defaults.bool(forKey: Keys.menuBar)   // off by default (PRD section 5)
-        menuBarChoice = MenuBarChoice.stored(defaults.string(forKey: Keys.menuBarChoice))
+        let setup = MenuBarSetup.stored(left: defaults.string(forKey: Keys.menuBarChoice), right: defaults.string(forKey: Keys.menuBarRight))
+        menuBarChoice = setup.left
+        menuBarRight = setup.right
         codexConnected = defaults.bool(forKey: Keys.codexConnected)   // off until the user connects
         grokConnected = defaults.bool(forKey: Keys.grokConnected)     // off until the user connects
         if let d = defaults.data(forKey: Keys.alerts), let a = try? JSONDecoder().decode(AlertSettings.self, from: d) {
@@ -177,6 +193,15 @@ final class AppModel: WindowModel {
         codexSnapshot = nil
         CodexStore.remove(paths: paths)
         publishToWidget()
+    }
+
+    /// Command-R: reads every tool's numbers again now, and starts any watcher that had stopped.
+    func checkAgain() {
+        watcher?.arm()
+        refreshConnection()
+        refresh()
+        if codexConnected { checkCodexAgain() }
+        if grokConnected { checkGrokAgain() }
     }
 
     /// "Check again" after installing Codex.
@@ -422,6 +447,7 @@ final class AppModel: WindowModel {
         WidgetCenter.shared.reloadAllTimelines()
         showMenuBar = false
         menuBarChoice = .default
+        menuBarRight = nil
         alerts = .default
         notes.append(problems.isEmpty ? "All Wiggleroom data was deleted." : "Some files couldn't be deleted: \(problems.joined(separator: "; ")).")
         lastMessage = notes.joined(separator: " ")

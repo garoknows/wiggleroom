@@ -12,6 +12,12 @@ import WiggleroomWindows
 /// Settings, macOS gives the keyboard focus to a window's first control when it opens. In the
 /// popover that is the top row's mark, which then had a square blue ring around it.
 ///
+/// Since the Dec 10 addendum the app takes the Tab key for itself while the popover is open
+/// (Tab switches the menu bar's pick: `PopoverKeys`, tested in PolishTests), so in the app no
+/// key press moves the focus onto a mark any more. The tests below that walk the focus with
+/// Tab still hold for the window's own key handling, which is what macOS uses when it hands
+/// out the focus by itself.
+///
 /// A focus ring can't be drawn into an offscreen picture, so these tests read which mark has
 /// the keyboard focus instead: the ring is drawn on the mark that has it, and on no other.
 /// Everything happens in a window that is never shown.

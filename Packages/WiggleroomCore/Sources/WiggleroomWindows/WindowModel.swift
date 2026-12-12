@@ -24,7 +24,13 @@ public protocol WindowModel: ObservableObject {
     var alerts: AlertSettings { get set }
     var showMenuBar: Bool { get set }
     var setupDone: Bool { get set }
+    /// The menu bar's pick. With two numbers it is the left one.
     var menuBarChoice: MenuBarChoice { get set }
+    /// The right pick, or nil when the menu bar shows one number (0.3.0).
+    var menuBarRight: MenuBarChoice? { get set }
+    /// The pick the popover's rows were ordered by when it last opened, so the rows hold still
+    /// while it is open. Nil (the renders and the tests) orders by the pick itself.
+    var popoverOrder: MenuBarChoice? { get set }
 
     // Codex (0.2)
     var codexConnected: Bool { get }
@@ -55,6 +61,58 @@ public protocol WindowModel: ObservableObject {
     func connectGrok()
     func disconnectGrok()
     func checkGrokAgain()
+    /// Reads every tool's numbers again now (Command-R in the popover and in Settings).
+    func checkAgain()
+}
+
+extension WindowModel {
+    /// The menu bar's one or two picks as one value.
+    public var menuBarSetup: MenuBarSetup {
+        get { MenuBarSetup(left: menuBarChoice, right: menuBarRight) }
+        set {
+            if menuBarChoice != newValue.left { menuBarChoice = newValue.left }
+            if menuBarRight != newValue.right { menuBarRight = newValue.right }
+        }
+    }
+
+    /// Settings' "Show: One number / Two numbers". Going back to one drops the right pick.
+    public var showsTwoNumbers: Bool {
+        get { menuBarRight != nil }
+        set { menuBarSetup = newValue ? menuBarSetup.showingTwo(connected: connectedTools) : menuBarSetup.showingOne() }
+    }
+
+    /// Connected tools that have no numbers yet.
+    public var waitingTools: [Tool] {
+        connectedTools.filter { t in !toolDisplays.contains { $0.tool == t } }
+    }
+
+    /// The popover's blocks, in the order they had when it opened.
+    public var popoverPlan: PopoverPlan {
+        menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy: popoverOrder, right: menuBarRight)
+    }
+
+    /// Call just before the popover is shown: the picked row goes to the top now, and the rows
+    /// then hold still until the next opening.
+    public func popoverWillOpen() {
+        popoverOrder = menuBarChoice
+    }
+
+    /// A pick from the popover (a click on a row or its mark): the left number. Picking the
+    /// tool that is on the right swaps the two sides.
+    public func pickMenuBar(_ choice: MenuBarChoice) {
+        menuBarSetup = menuBarSetup.picking(choice, side: .left)
+    }
+
+    /// One press of Tab (or an arrow key) in the popover: moves that side's pick to the next
+    /// choice and saves it. Returns what VoiceOver should say, or nil when nothing changed
+    /// (one connected tool, or no right side).
+    @discardableResult
+    public func stepMenuBar(side: MenuBarSide, forward: Bool) -> String? {
+        let offersHighest = popoverPlan.showsPicker
+        guard let next = MenuBarCycle.step(menuBarSetup, side: side, forward: forward, offersHighest: offersHighest, connected: connectedTools) else { return nil }
+        menuBarSetup = next
+        return MenuBarAnnouncement.text(setup: next, side: side, tools: toolDisplays, connected: connectedTools)
+    }
 }
 
 /// The real sizes of Wiggleroom's windows, in one place so the app, the renders and the layout

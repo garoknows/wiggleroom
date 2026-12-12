@@ -60,6 +60,8 @@ You can also install it with Homebrew:
 brew install --cask garoknows/tap/wiggleroom
 ```
 
+Wiggleroom never connects to the internet, so it can't look for updates by itself. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page.
+
 ### Tried the Headroom preview?
 
 For one day this app was published as an unsigned preview called Headroom. It was renamed because another Mac app already uses that name. If you installed it: open Headroom, click **Disconnect** in its Settings, quit it, and move it to the Trash. Then install Wiggleroom as above. If you skip this, Wiggleroom still handles it: Connect replaces the Headroom entry in your status line setting and keeps your own status line, and **Delete All Wiggleroom Data** also clears the preview's old folder.
@@ -72,9 +74,16 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 - **Signed in with an API key** (not a Claude or ChatGPT plan)? The tool doesn't report plan limits then, so Wiggleroom says so instead of showing 0%.
 - **Widget:** right-click it and choose **Edit Widget** to pick the **Tool**: Claude Code, Codex, Grok or All tools. The small size shows one weekly limit (with All tools, the tool with the highest weekly percent); the medium size shows both limits of one tool, or one weekly row per tool (up to three).
 - **Alerts:** optional notifications when a tool passes 90% (or 75%) of a limit, at most once per level, per tool, per limit.
-- **Menu bar:** optional, off by default. Shows the highest weekly percent of your tools, or the one tool you pick. Hold the pointer over it to see which tool. Click it for every tool's limits, in a compact view (each tool's weekly limit, plus any other limit at 75% or more) when you use more than one.
-- **Pick the menu bar's tool:** click a tool's row in that list (or the round mark in front of it). The row gets a checkmark and moves to the top, and the menu bar shows that tool from then on. **Highest of my tools** at the bottom switches back to automatic. A tool you picked always wins: while it has no numbers, the menu bar shows a dash, never another tool's percent.
+- **Menu bar:** optional, off by default. Shows Wiggleroom's squiggle and the highest weekly percent of your tools, or the one tool you pick. Hold the pointer over it to see which tool. Click it for every tool's limits, in a compact view (each tool's weekly limit, plus any other limit at 75% or more) when you use more than one.
+- **Pick the menu bar's tool:** click a tool's row in that list (or the round mark in front of it). The row gets a checkmark, and the menu bar shows that tool from then on. The rows hold still while the list is open; the picked row is on top the next time you open it. **Highest of my tools** at the bottom switches back to automatic. A tool you picked always wins: while it has no numbers, the menu bar shows a dash, never another tool's percent.
+- **Switch with one key:** with that list open, press **Tab** (or the Down arrow) to move the menu bar to the next choice, and **Shift-Tab** (or the Up arrow) to go back. The menu bar changes at once and the pick is saved. The order is always Highest of my tools, Claude Code, Codex, Grok; tools that aren't connected are skipped. The other controls have keys too: Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
+- **Two numbers:** in Settings, under **Menu bar**, set **Show** to **Two numbers** and pick a **Left** and a **Right**. The menu bar then shows both with the squiggle between them, like `28% ⌇ 61%`, and the list marks the two rows with a small L and R. **Tab** changes the left number and **Option-Tab** the right one. A side whose tool has no numbers shows a dash, never another tool's percent. The same tool can't be on both sides.
 - **Status line note:** Claude Code shows fewer keyboard hints whenever any status line is set. If you had no status line before, connecting Wiggleroom adds an empty one, so you may notice those hints are gone.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-two-numbers-dark.png">
+  <img src="docs/images/menu-bar-two-numbers-light.png" width="236" alt="The menu bar with Wiggleroom showing two numbers, 28% and 61%, with its squiggle between them.">
+</picture>
 
 ## Uninstall
 
@@ -98,6 +107,10 @@ open Wiggleroom.xcodeproj
 ```
 
 Builds are signed "to run locally" by default. Unsigned builds can't share data with the widget (macOS only allows that for signed apps), so use the menu bar item, or copy `Config/Signing.example.xcconfig` to `Config/Signing.xcconfig` and add your Apple Developer Team ID.
+
+## Support Wiggleroom
+
+Wiggleroom is free and open source. If it's useful to you, you can [sponsor its development](https://github.com/sponsors/garoknows). Tips help keep it going.
 
 ## License and credits
 

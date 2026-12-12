@@ -275,6 +275,11 @@ public struct MenuBarState: Equatable, Sendable {
     public var gaugeFraction: Double
     /// The tool whose percent is shown, or nil when no percent is shown.
     public var tool: Tool?
+    /// The left number as plain text ("28%", or "–" for a pick without numbers). With one
+    /// number it is the only one, and it is "" when nothing is connected yet (0.3.0).
+    public var left: String = ""
+    /// The right number ("61%" or "–"), or nil when the menu bar shows one number.
+    public var right: String? = nil
 
     /// What a pinned tool without numbers shows instead of a percent.
     public static let dash = " \u{2013}"

@@ -10,7 +10,7 @@ Wiggleroom is built to know as little as possible.
 | Codex's percent used, reset times, window lengths and when the numbers arrived (only if you connect Codex) | `~/Library/Application Support/io.github.garoknows.wiggleroom/codex.json` | Only your user account (0600) |
 | Grok's weekly percent used, its reset time and when Grok Bot read it (only if you connect Grok) | `~/Library/Application Support/io.github.garoknows.wiggleroom/grok.json` | Only your user account (0600) |
 | A copy of the same numbers for the widget, one entry per connected tool | Wiggleroom's shared container (`~/Library/Group Containers/…io.github.garoknows.wiggleroom/snapshots.json`, plus `snapshot.json` with Claude Code's numbers, kept so an older Wiggleroom still works) | Only your user account |
-| Your choices (alerts, menu bar, which tool the menu bar shows, which tools are connected, setup done) | Wiggleroom's preferences | Only your user account |
+| Your choices (alerts, menu bar, which tool or two tools the menu bar shows, which tools are connected, setup done) | Wiggleroom's preferences | Only your user account |
 | Backups of `~/.claude/settings.json`, made before each Connect or Disconnect | `~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/` | Only your user account |
 
 Example of everything in the numbers file:
@@ -55,6 +55,8 @@ Wiggleroom writes nothing in Grok's or Grok Bot's folders. Disconnecting Grok de
 ## No network
 
 There is no network code in the app, the widget or the helper. An automated test fails the build if networking code appears in the source, and another check inspects the built app for networking functions. Wiggleroom never needs the internet.
+
+Wiggleroom never connects to the internet. The one link in Settings, Support Wiggleroom, opens in your browser only when you click it. The same goes for the other links there (Releases, "Help and source code" and "See which are coming"): each is a fixed github.com address with nothing added to it, and clicking it hands that address to your browser. Wiggleroom can't look for updates by itself for the same reason, so Settings tells you where new versions come from.
 
 ## Changing your Claude Code settings
 

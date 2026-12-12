@@ -88,8 +88,11 @@ In Wiggleroom's Settings:
 
 - **Tools:** connect or disconnect Claude Code, Codex and Grok. "More tools" links to [which tools are supported and which are coming](TOOLS.md).
 - **Alerts:** a notification when a tool passes 90% of a limit (and 75% if you turn it on), for every connected tool and every limit, at most once per level, per tool, per limit. For example: "Codex: 90% of your weekly limit used. Resets Monday 1:00 AM."
-- **Show in the menu bar:** a weekly percent next to a small gauge. **Menu bar shows** picks whose: **Highest of my tools** (the default; hold the pointer over it to see which tool), **Claude Code**, **Codex** or **Grok**. A tool that isn't connected reads "(not connected)". Click the menu bar item for every tool's limits, with the menu bar's tool first. With more than one tool, that list is compact: each tool's weekly limit, plus any other limit at 75% or more.
-- **Pick the menu bar's tool from that list:** click a tool's row, or the round mark in front of it. The row gets a checkmark and moves to the top. Click **Highest of my tools** at the bottom to go back to automatic. The tool you pick always wins: while it has no numbers, the menu bar shows an empty gauge and a dash, and the tooltip says why. It never shows another tool's percent.
+- **Menu bar > Show in the menu bar:** a weekly percent next to Wiggleroom's squiggle. **Menu bar shows** picks whose: **Highest of my tools** (the default; hold the pointer over it to see which tool), **Claude Code**, **Codex** or **Grok**. A tool that isn't connected reads "(not connected)". Click the menu bar item for every tool's limits, with the menu bar's tool first. With more than one tool, that list is compact: each tool's weekly limit, plus any other limit at 75% or more.
+- **Pick the menu bar's tool from that list:** click a tool's row, or the round mark in front of it. The row gets a checkmark. The rows hold still while the list is open, and the picked row is on top the next time you open it. Click **Highest of my tools** at the bottom to go back to automatic. The tool you pick always wins: while it has no numbers, the menu bar shows a dash, and the tooltip says why. It never shows another tool's percent.
+- **Switch with one key:** with the list open, **Tab** or the Down arrow moves the menu bar to the next choice, and **Shift-Tab** or the Up arrow goes back. The order is Highest of my tools, Claude Code, Codex, Grok, skipping tools that aren't connected. Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
+- **Menu bar > Show: Two numbers:** pick a **Left** and a **Right**, and the menu bar shows both with the squiggle between them, like `28% ⌇ 61%`. The list marks the two rows with a small L and R. **Tab** changes the left number and **Option-Tab** the right one. The same tool can't be on both sides.
+- **New versions:** Wiggleroom can't look for updates by itself, because it never connects to the internet. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page. The same line is at the bottom of Settings.
 - **Open at login:** keeps the widget current after a restart. On by default after setup.
 - **Reveal Data File** and **Delete All Wiggleroom Data**.
 
@@ -106,7 +109,7 @@ In Wiggleroom's Settings:
 | "Codex" with "No numbers from Codex yet" | The widget is set to Codex, but there are no Codex numbers yet. Connect Codex (step 5), then run a Codex prompt. If it is connected, the Codex row in Settings says what it is waiting for. |
 | "Grok" with "No numbers from Grok yet" | The widget is set to Grok, but there are no Grok numbers yet. Connect Grok (step 6), then open Grok Bot. If it is connected, the Grok row in Settings says what it is waiting for. |
 | One row per tool, titled with each tool's name | The widget's Tool is All tools. The tool closest to its limit comes first. With three tools the rows are compact: the reset time sits next to the tool's name. |
-| A dash next to the menu bar gauge | The tool you picked for the menu bar has no numbers yet, is waiting for new ones, or isn't connected. Hold the pointer over it to see which. |
+| A dash in the menu bar | The tool you picked for the menu bar has no numbers yet, is waiting for new ones, or isn't connected. Hold the pointer over it to see which. |
 | "This copy of Wiggleroom can't share numbers with widgets" | You're running an unsigned build. Use the menu bar item, or install the signed release. |
 
 ## Uninstall

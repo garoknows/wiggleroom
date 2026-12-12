@@ -53,13 +53,13 @@ public struct SettingsView<Model: WindowModel>: View {
                         if model.codexConnected {
                             // The row's words say "Click Check Again" when the watcher stopped: give it that button.
                             if model.codexStatusText.contains("Check Again") {
-                                Button("Check Again") { model.checkCodexAgain() }.layoutProbe("settings: Codex check again")
+                                Button("Check Again") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
                             }
                             Button("Disconnect") { model.disconnectCodex() }
                         } else if model.codexInstalled {
                             Button("Connect") { model.connectCodex() }.buttonStyle(.borderedProminent)
                         } else {
-                            Button("Check Again") { model.checkCodexAgain() }.layoutProbe("settings: Codex check again")
+                            Button("Check Again") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
                         }
                     } status: {
                         Label(model.codexStatusText, systemImage: codexSymbol)
@@ -75,13 +75,13 @@ public struct SettingsView<Model: WindowModel>: View {
                     ToolRow("Grok") {
                         if model.grokConnected {
                             if model.grokStatusText.contains("Check Again") {
-                                Button("Check Again") { model.checkGrokAgain() }.layoutProbe("settings: Grok check again")
+                                Button("Check Again") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
                             }
                             Button("Disconnect") { model.disconnectGrok() }
                         } else if model.grokInstalled {
                             Button("Connect") { model.connectGrok() }.buttonStyle(.borderedProminent)
                         } else {
-                            Button("Check Again") { model.checkGrokAgain() }.layoutProbe("settings: Grok check again")
+                            Button("Check Again") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
                         }
                     } status: {
                         Label(model.grokStatusText, systemImage: grokSymbol)
@@ -148,24 +148,40 @@ public struct SettingsView<Model: WindowModel>: View {
                         .wrapping()
                 }
 
-                SettingsSection("General") {
+                SettingsSection("Menu bar") {
                     SwitchRow("Show in the menu bar", isOn: $model.showMenuBar)
-                    HStack {
-                        Text("Menu bar shows").wrapping()
-                        Spacer(minLength: 8)
-                        Picker("Menu bar shows", selection: $model.menuBarChoice) {
-                            // Built from the tool list; a tool that isn't connected is greyed
-                            // and says "(not connected)" (0.3).
-                            ForEach(MenuBarChoice.options(connected: model.connectedTools)) { option in
-                                Text(option.title).tag(option.choice).selectionDisabled(!option.enabled)
+                    Group {
+                        HStack {
+                            Text("Show").wrapping()
+                            Spacer(minLength: 8)
+                            Picker("Show", selection: Binding(get: { model.showsTwoNumbers }, set: { model.showsTwoNumbers = $0 })) {
+                                Text("One number").tag(false)
+                                Text("Two numbers").tag(true)
                             }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
+                        .layoutProbe("settings: menu bar count")
+                        // One number: "Menu bar shows". Two numbers: a Left and a Right list,
+                        // and the same pick can't be on both sides (0.3.0).
+                        sidePicker(model.showsTwoNumbers ? "Left" : "Menu bar shows", side: .left)
+                            .layoutProbe("settings: menu bar picker")
+                        if model.showsTwoNumbers {
+                            sidePicker("Right", side: .right)
+                                .layoutProbe("settings: menu bar right picker")
+                        }
                     }
                     .disabled(!model.showMenuBar)
-                    .layoutProbe("settings: menu bar picker")
+                    Text(model.showsTwoNumbers
+                         ? "The squiggle sits between the two numbers. In the menu bar's list, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
+                         : "In the menu bar's list, Tab or the arrow keys switch the tool right away.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .wrapping()
+                        .layoutProbe("settings: menu bar keys note")
+                }
+
+                SettingsSection("General") {
                     SwitchRow("Open at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                         .layoutProbe("settings: Open at login toggle")
                     Button("Show How to Add the Widget…", action: openSetup)
@@ -184,16 +200,35 @@ public struct SettingsView<Model: WindowModel>: View {
                 }
 
                 SettingsSection(nil) {
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .center) {
+                        WiggleroomMark().frame(height: 15).layoutProbe("settings: about mark")
                         Text("Wiggleroom \(model.version)").foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         Link("Help and source code", destination: URL(string: "https://github.com/garoknows/wiggleroom")!)
                     }
+                    // Wiggleroom can't look for updates by itself (it never connects to the
+                    // internet), so it says where new versions come from. The link opens in the browser.
+                    Text(.init(AppLinks.updateLineMarkdown))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .wrapping()
+                        .layoutProbe("settings: updates line")
+                    // The one place Wiggleroom mentions support. No reminders anywhere else.
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(AppLinks.supportNote).font(.caption).foregroundStyle(.secondary)
+                            .wrapping()
+                        Spacer(minLength: 8)
+                        Link(AppLinks.supportTitle, destination: URL(string: AppLinks.sponsors)!)
+                            .layoutProbe("settings: support link")
+                    }
+                    .layoutProbe("settings: support row")
                     HStack(alignment: .firstTextBaseline) {
                         Text("Wiggleroom runs in the background to keep the widget up to date.").font(.caption).foregroundStyle(.secondary)
                             .wrapping()
                         Spacer(minLength: 8)
                         Button("Quit Wiggleroom") { model.quit() }
+                            .keyboardShortcut("q", modifiers: .command)
+                            .help(PopoverKeys.quitHelp)
                     }
                     .layoutProbe("settings: Quit row")
                     Text("An independent open-source project. Not made by or affiliated with Anthropic, OpenAI or xAI.")
@@ -208,6 +243,11 @@ public struct SettingsView<Model: WindowModel>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: WindowSizes.settings.width, height: WindowSizes.settings.height)
+        // Command-R checks every tool again, the same key as in the menu bar's list. One
+        // invisible button holds the key, because two Check Again buttons can show at once.
+        .background(Button("Check Again") { model.checkAgain() }
+            .keyboardShortcut("r", modifiers: .command)
+            .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true))
         .onAppear { model.refreshConnection(); model.refreshNotificationPermission() }
         .confirmationDialog("Disconnect Wiggleroom from Claude Code?", isPresented: $confirmDisconnect) {
             Button("Disconnect") { model.disconnect() }
@@ -218,6 +258,28 @@ public struct SettingsView<Model: WindowModel>: View {
             Button("Delete", role: .destructive) { model.deleteAllData() }
         } message: {
             Text("This disconnects Wiggleroom from Claude Code (your previous status line comes back), deletes the saved numbers and the widget's copy, and resets Wiggleroom's settings. Backups of your Claude Code settings are kept.")
+        }
+    }
+}
+
+extension SettingsView {
+    /// "Menu bar shows", or "Left" and "Right" with two numbers. Built from the tool list: a
+    /// tool that isn't connected is greyed and says "(not connected)", and the other side's
+    /// pick is greyed and says "(on the right)".
+    func sidePicker(_ title: String, side: MenuBarSide) -> some View {
+        HStack {
+            Text(title).wrapping()
+            Spacer(minLength: 8)
+            Picker(title, selection: Binding(
+                get: { model.menuBarSetup.choice(side) ?? .default },
+                set: { model.menuBarSetup = model.menuBarSetup.picking($0, side: side) })) {
+                ForEach(MenuBarSetup.options(side: side, setup: model.menuBarSetup, connected: model.connectedTools)) { option in
+                    Text(option.title).tag(option.choice).selectionDisabled(!option.enabled)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
         }
     }
 }

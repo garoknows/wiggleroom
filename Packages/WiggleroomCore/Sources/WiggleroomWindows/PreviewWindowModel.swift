@@ -16,6 +16,11 @@ public final class PreviewWindowModel: WindowModel {
     @Published public var alerts: AlertSettings = .default
     @Published public var showMenuBar = true
     @Published public var menuBarChoice: MenuBarChoice = .default
+    @Published public var menuBarRight: MenuBarChoice?
+    @Published public var popoverOrder: MenuBarChoice?
+    /// How many times Check Again was asked for (the tests read it).
+    public private(set) var checkAgainCount = 0
+    public private(set) var quitCount = 0
     @Published public var codexConnected = false
     @Published public var codexInstalled = true
     @Published public var codexStatusText = "Not connected"
@@ -72,13 +77,14 @@ public final class PreviewWindowModel: WindowModel {
     public func revealDataFile() {}
     public func deleteAllData() {}
     public func openNotificationSettings() {}
-    public func quit() {}
+    public func quit() { quitCount += 1 }
     public func connectCodex() {}
     public func disconnectCodex() {}
     public func checkCodexAgain() {}
     public func connectGrok() {}
     public func disconnectGrok() {}
     public func checkGrokAgain() {}
+    public func checkAgain() { checkAgainCount += 1 }
 }
 
 /// Invented situations for the renders and the layout tests, all at one fixed moment:

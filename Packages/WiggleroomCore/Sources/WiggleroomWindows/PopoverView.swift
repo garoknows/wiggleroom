@@ -24,11 +24,13 @@ public struct PopoverView<Model: WindowModel>: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .help(PopoverKeys.checkAgainHelp)
             }
             HStack {
-                Button("Settings…", action: openSettings)
+                // Tab switches the menu bar's tool here (0.3.0), so each button has its own key.
+                Button("Settings…", action: openSettings).help(PopoverKeys.settingsHelp)
                 Spacer()
-                Button("Quit Wiggleroom") { model.quit() }
+                Button("Quit Wiggleroom") { model.quit() }.help(PopoverKeys.quitHelp)
             }
         }
         .padding(16)
@@ -54,15 +56,10 @@ public struct PopoverCards<Model: WindowModel>: View {
         self.model = model
     }
 
-    /// Connected tools that have no numbers yet.
-    var waitingTools: [Tool] {
-        model.connectedTools.filter { t in !model.toolDisplays.contains { $0.tool == t } }
-    }
-
     /// Picking from the popover sets the model's choice, which the menu bar item follows.
     public var picker: MenuBarPicker {
-        MenuBarPicker(choice: model.menuBarChoice, select: { choice in
-            model.menuBarChoice = choice
+        MenuBarPicker(setup: model.menuBarSetup, select: { choice in
+            model.pickMenuBar(choice)
             // A click with the pointer never leaves a focus ring behind. A pick from the
             // keyboard keeps the focus where it is, so the next key press still works.
             if PopoverFocus.isPointer(PopoverFocus.currentEvent()), !PopoverFocus.giveBack(in: anchor.window) { markFocus = nil }
@@ -74,18 +71,20 @@ public struct PopoverCards<Model: WindowModel>: View {
             if model.toolDisplays.isEmpty && model.connectedTools.isEmpty {
                 UsageCard(content: model.cardContent, layout: .popover, live: true)
                 // A pinned tool with nothing connected: the pin can still be undone here.
-                if model.menuBarChoice != .highest { HighestOfMyToolsRow(picker: picker) }
+                if model.popoverPlan.showsPicker { HighestOfMyToolsRow(picker: picker) }
             } else {
-                let plan = model.menuBarChoice.popoverPlan(tools: model.toolDisplays, waiting: waitingTools)
+                // The rows keep the order they had when the popover opened (0.3.0): a pick made
+                // while it is open moves the checkmark, not the rows.
+                let plan = model.popoverPlan
                 ToolBlocks(plan: plan, live: true, picker: plan.showsPicker ? picker : nil)
             }
             // The pinned tool isn't connected, so no row has the checkmark: say why the menu bar shows a dash.
-            if let note = model.menuBarChoice.notConnectedNote(connected: model.connectedTools) {
+            ForEach(Array(model.menuBarSetup.notConnectedNotes(connected: model.connectedTools).enumerated()), id: \.element) { i, note in
                 Label(note, systemImage: "info.circle")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .layoutProbe("popover: not connected note")
+                    .layoutProbe(i == 0 ? "popover: not connected note" : "popover: not connected note \(i + 1)")
             }
         }
         .background(WindowAnchorView(anchor: anchor).frame(width: 0, height: 0).accessibilityHidden(true))

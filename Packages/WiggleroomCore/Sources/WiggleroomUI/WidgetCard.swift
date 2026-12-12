@@ -257,7 +257,7 @@ struct WaitingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                WiggleroomMark().frame(width: 22, height: 22)
+                WiggleroomMark().frame(height: 22)
                 Text(title).font(.system(size: 13, weight: .semibold))
             }
             Text(text).font(.system(size: 11)).foregroundStyle(palette.secondary)
@@ -269,16 +269,40 @@ struct WaitingCard: View {
 
 /// The popover's way to pick the menu bar's tool: the current choice and what to do with a new one.
 public struct MenuBarPicker {
-    public var choice: MenuBarChoice
+    /// The menu bar's pick, or its left and right picks with two numbers (0.3.0).
+    public var setup: MenuBarSetup
+    /// The left pick (the only one with one number).
+    public var choice: MenuBarChoice { setup.left }
     public var select: (MenuBarChoice) -> Void
     /// Which mark has the keyboard focus (0.3.0). The popover owns it, so it can take the focus
     /// (and with it the blue focus ring) off a mark after a click with the pointer.
     public var focus: FocusState<MenuBarChoice?>.Binding?
 
     public init(choice: MenuBarChoice, select: @escaping (MenuBarChoice) -> Void, focus: FocusState<MenuBarChoice?>.Binding? = nil) {
-        self.choice = choice
+        self.init(setup: MenuBarSetup(left: choice), select: select, focus: focus)
+    }
+
+    public init(setup: MenuBarSetup, select: @escaping (MenuBarChoice) -> Void, focus: FocusState<MenuBarChoice?>.Binding? = nil) {
+        self.setup = setup
         self.select = select
         self.focus = focus
+    }
+
+    /// The SF Symbol for a mark: an empty circle, the checkmark, or (with two numbers) the
+    /// system's own lettered circles for the left and the right pick.
+    public static func symbol(side: MenuBarSide?, two: Bool) -> String {
+        switch (side, two) {
+        case (nil, _): "circle"
+        case (.left?, true): "l.circle.fill"
+        case (.right?, true): "r.circle.fill"
+        default: "checkmark.circle.fill"
+        }
+    }
+
+    /// The mark for one choice, ready to draw.
+    @MainActor func mark(_ choice: MenuBarChoice, name: String, palette: Palette) -> PickMark {
+        PickMark(side: setup.side(of: choice), two: setup.showsTwo, label: MenuBarChoice.pickLabel(choice: choice, setup: setup),
+                 name: name, palette: palette, choice: choice, focus: focus) { select(choice) }
     }
 }
 
@@ -298,11 +322,16 @@ private struct MarkFocus: ViewModifier {
 
 /// The small round mark in front of a row: a checkmark on the menu bar's tool, an empty circle
 /// on the others. Clicking it (or anywhere on its row) makes that tool the menu bar's tool.
+/// With two numbers (0.3.0) the two picked rows show a small L and R in the same filled circle
+/// instead of the checkmark: which tool is on the left of the menu bar and which on the right.
 struct PickMark: View {
     /// The mark's width plus the gap to the row.
     static let gutter: CGFloat = 20
 
-    let selected: Bool
+    /// The side this row's pick is on, or nil when it isn't picked.
+    let side: MenuBarSide?
+    /// True when the menu bar shows two numbers.
+    let two: Bool
     let label: String
     /// "grok" or "highest": the layout tests find the mark by it.
     let name: String
@@ -312,9 +341,17 @@ struct PickMark: View {
     var focus: FocusState<MenuBarChoice?>.Binding? = nil
     let action: () -> Void
 
+    var selected: Bool { side != nil }
+
+    /// What the layout tests see after the mark's name: " (selected)", or " (left)" and " (right)".
+    static func probeSuffix(side: MenuBarSide?, two: Bool) -> String {
+        guard let side else { return "" }
+        return two ? " (\(side.rawValue))" : " (selected)"
+    }
+
     var body: some View {
         Button(action: action) {
-            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            Image(systemName: MenuBarPicker.symbol(side: side, two: two))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(selected ? palette.blue : palette.secondary.opacity(0.7))
                 .frame(width: 14, alignment: .leading)
@@ -323,8 +360,9 @@ struct PickMark: View {
         .modifier(MarkFocus(focus: focus, choice: choice))
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .help(label)
-        .layoutProbe("popover: mark \(name)\(selected ? " (selected)" : "")")
+        // The help tag also says what Tab does (and Option-Tab, with two numbers).
+        .help("\(label). \(MenuBarChoice.tabHelp(two: two))")
+        .layoutProbe("popover: mark \(name)\(Self.probeSuffix(side: side, two: two))")
     }
 }
 
@@ -337,12 +375,8 @@ struct PickRow<Content: View>: View {
 
     var body: some View {
         if let picker {
-            let selected = picker.choice == .tool(tool)
             HStack(alignment: .firstTextBaseline, spacing: PickMark.gutter - 14) {
-                PickMark(selected: selected, label: MenuBarChoice.pickLabel(tool: tool, selected: selected), name: tool.rawValue, palette: palette,
-                         choice: .tool(tool), focus: picker.focus) {
-                    picker.select(.tool(tool))
-                }
+                picker.mark(.tool(tool), name: tool.rawValue, palette: palette)
                 content
             }
             // The whole row is a click target for the pointer; VoiceOver uses the mark.
@@ -365,12 +399,9 @@ public struct HighestOfMyToolsRow: View {
 
     public var body: some View {
         let p = Palette(scheme)
-        let selected = picker.choice == .highest
+        let selected = picker.setup.side(of: .highest) != nil
         HStack(alignment: .firstTextBaseline, spacing: PickMark.gutter - 14) {
-            PickMark(selected: selected, label: MenuBarChoice.highestLabel(selected: selected), name: "highest", palette: p,
-                     choice: .highest, focus: picker.focus) {
-                picker.select(.highest)
-            }
+            picker.mark(.highest, name: "highest", palette: p)
             Text(MenuBarChoice.highest.title).font(.system(size: 11))
                 .foregroundStyle(selected ? p.text : p.secondary)
                 .lineLimit(1)

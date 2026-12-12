@@ -5,8 +5,9 @@ import WiggleroomWindows
 import WiggleroomUI
 import SwiftUI
 
-/// The optional menu bar item (off by default): a small gauge and the weekly percent.
-/// Clicking it opens a popover with the medium card, Settings… and Quit.
+/// The optional menu bar item (off by default): the squiggle and the weekly percent, or two
+/// percents with the squiggle between them. Clicking it opens a popover with every tool's
+/// limits, Settings… and Quit. In the popover, Tab switches the menu bar's pick (0.3.0).
 @MainActor
 final class MenuBarController {
     private let model: AppModel
@@ -14,6 +15,7 @@ final class MenuBarController {
     private var item: NSStatusItem?
     private var popover = NSPopover()
     private var cancellables: Set<AnyCancellable> = []
+    private var keyMonitor: Any?
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
@@ -25,6 +27,27 @@ final class MenuBarController {
         model.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateButton() } }
         }.store(in: &cancellables)
+        // Key presses while the popover is open: Tab and the arrows switch the menu bar's pick,
+        // and Settings, Check Again, Quit and closing have keys of their own (PopoverKeys).
+        // Only the plain values of the event cross into the main actor.
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let code = event.keyCode, characters = event.charactersIgnoringModifiers, flags = event.modifierFlags.rawValue, window = event.windowNumber
+            let handled = MainActor.assumeIsolated {
+                self?.handleKey(code: code, characters: characters, flags: NSEvent.ModifierFlags(rawValue: flags), windowNumber: window) ?? false
+            }
+            return handled ? nil : event
+        }
+    }
+
+    /// True when the key was one of the popover's and has been dealt with.
+    private func handleKey(code: UInt16, characters: String?, flags: NSEvent.ModifierFlags, windowNumber: Int) -> Bool {
+        guard popover.isShown, let window = popover.contentViewController?.view.window, window.windowNumber == windowNumber,
+              let action = PopoverKeys.action(keyCode: code, characters: characters, modifiers: flags) else { return false }
+        PopoverKeys.perform(action, on: model,
+                            openSettings: { [weak self] in self?.popover.performClose(nil); self?.openSettings() },
+                            close: { [weak self] in self?.popover.performClose(nil) },
+                            announce: { PopoverKeys.announce($0, from: window) })
+        return true
     }
 
     func setVisible(_ visible: Bool) {
@@ -44,10 +67,18 @@ final class MenuBarController {
 
     private func updateButton() {
         guard let button = item?.button else { return }
-        // One tested function decides everything shown here (MenuBarState): a pinned tool
-        // without numbers gets an empty gauge and a dash, never another tool's percent.
-        let state = MenuBarState.make(choice: model.menuBarChoice, tools: model.toolDisplays, connected: model.connectedTools)
-        button.image = Self.gauge(fraction: state.gaugeFraction)
+        // One tested function decides everything shown here (MenuBarState): a pick without
+        // numbers gets a dash, never another tool's percent. That holds for each side by itself.
+        let state = MenuBarState.make(setup: model.menuBarSetup, tools: model.toolDisplays, connected: model.connectedTools)
+        if let right = state.right {
+            // Two numbers: one picture holds the left number, the squiggle and the right number.
+            button.image = MenuBarArt.twoNumbers(left: state.left, right: right)
+            button.imagePosition = .imageOnly
+        } else {
+            // One number: the squiggle, then the number as the button's title.
+            button.image = MenuBarArt.squiggle()
+            button.imagePosition = .imageLeading
+        }
         button.title = state.title
         button.toolTip = state.tooltip
         button.setAccessibilityLabel(state.tooltip)
@@ -60,32 +91,12 @@ final class MenuBarController {
         } else {
             model.refresh()
             model.refreshGrok()   // cheap (one small file), so the popover never opens on old Grok numbers
+            // The picked row goes to the top now; while the popover is open the rows hold still.
+            model.popoverWillOpen()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
             // No focus ring on the top row's mark just because the popover opened (0.3.0).
             PopoverFocus.didOpen(popover.contentViewController?.view.window)
         }
-    }
-
-    /// A tiny version of the app icon as a template image: an outlined bar, filled from the
-    /// bottom by `fraction`, with a ceiling line above. macOS tints it for light and dark menu bars.
-    static func gauge(fraction: Double) -> NSImage {
-        let img = NSImage(size: NSSize(width: 12, height: 16), flipped: false) { _ in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: NSRect(x: 1, y: 14, width: 10, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
-            let body = NSRect(x: 2.5, y: 1, width: 7, height: 11)
-            let outline = NSBezierPath(roundedRect: body.insetBy(dx: 0.5, dy: 0.5), xRadius: 1.8, yRadius: 1.8)
-            outline.lineWidth = 1
-            NSColor.black.setStroke()
-            outline.stroke()
-            let f = max(0, min(1, fraction))
-            if f > 0 {
-                let fill = NSRect(x: body.minX, y: body.minY, width: body.width, height: max(1.5, body.height * f))
-                NSBezierPath(roundedRect: fill, xRadius: 1.8, yRadius: 1.8).fill()
-            }
-            return true
-        }
-        img.isTemplate = true
-        return img
     }
 }

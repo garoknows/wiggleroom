@@ -18,7 +18,7 @@ if args.first == "--iconset", args.count == 2 {
         for base in [16, 32, 128, 256, 512] {
             for scale in [1, 2] {
                 let px = CGFloat(base * scale)
-                let r = ImageRenderer(content: WiggleroomMark(iconGrid: true).frame(width: px, height: px))
+                let r = ImageRenderer(content: WiggleroomMark(.icon).frame(width: px, height: px))
                 r.scale = 1
                 let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
                 let data = NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!
@@ -27,6 +27,176 @@ if args.first == "--iconset", args.count == 2 {
         }
     }
     print("wrote iconset to \(dir.path)")
+    exit(0)
+}
+
+// MARK: The menu bar item, drawn the way the menu bar draws it
+
+/// A template picture in one color, the way macOS tints it for a light or dark menu bar.
+@MainActor func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
+    NSImage(size: image.size, flipped: false) { rect in
+        image.draw(in: rect)
+        color.set()
+        rect.fill(using: .sourceAtop)
+        return true
+    }
+}
+
+/// A pretend strip of the menu bar's right end with Wiggleroom's item in it: the squiggle and
+/// one number, or two numbers with the squiggle between them. Invented numbers.
+@MainActor func menuBarStrip(style: SquiggleStyle, dark: Bool, left: String, right: String?, scale: CGFloat) -> NSBitmapImageRep {
+    let size = NSSize(width: 236, height: 24)
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
+                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    rep.size = size
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    (dark ? NSColor(white: 0.13, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
+    NSRect(origin: .zero, size: size).fill()
+    let ink = dark ? NSColor.white : NSColor(white: 0, alpha: 0.85)
+    let font = MenuBarArt.font
+    func text(_ s: String, at x: CGFloat) -> CGFloat {
+        let a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: ink])
+        let w = a.size().width
+        a.draw(at: NSPoint(x: x, y: (size.height - (font.ascender - font.descender)) / 2))
+        return w
+    }
+    func picture(_ image: NSImage, at x: CGFloat) -> CGFloat {
+        tinted(image, ink).draw(in: NSRect(x: x, y: (size.height - image.size.height) / 2, width: image.size.width, height: image.size.height))
+        return image.size.width
+    }
+    // Neighbors, so the item is seen at its real size next to ordinary menu bar things.
+    var x: CGFloat = 10
+    if let wifi = NSImage(systemSymbolName: "wifi", accessibilityDescription: nil) { x += picture(wifi, at: x) + 14 }
+    if let right {
+        x += picture(MenuBarArt.twoNumbers(left: left, right: right, style: style), at: x) + 14
+    } else {
+        x += picture(MenuBarArt.squiggle(style: style), at: x)
+        x += text(" " + left, at: x) + 14
+    }
+    _ = text("Fri Dec 11  9:41 AM", at: x)
+    NSGraphicsContext.restoreGraphicsState()
+    return rep
+}
+
+/// Pictures side by side or stacked on one sheet, each under its caption, small ones magnified
+/// without smoothing so single pixels can be seen.
+@MainActor func sheet(_ rows: [[(caption: String, image: NSBitmapImageRep, zoom: CGFloat)]], background: NSColor = NSColor(white: 0.5, alpha: 1)) -> NSBitmapImageRep {
+    let pad: CGFloat = 16, captionHeight: CGFloat = 16
+    func cell(_ c: (caption: String, image: NSBitmapImageRep, zoom: CGFloat)) -> NSSize {
+        NSSize(width: max(CGFloat(c.image.pixelsWide) * c.zoom, 90), height: CGFloat(c.image.pixelsHigh) * c.zoom + captionHeight)
+    }
+    let widths = rows.map { $0.map { cell($0).width + pad }.reduce(pad, +) }
+    let heights = rows.map { ($0.map { cell($0).height }.max() ?? 0) + pad }
+    let size = NSSize(width: widths.max() ?? 100, height: heights.reduce(pad, +))
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8,
+                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    let context = NSGraphicsContext(bitmapImageRep: rep)!
+    context.imageInterpolation = .none
+    NSGraphicsContext.current = context
+    background.setFill()
+    NSRect(origin: .zero, size: size).fill()
+    var y = size.height - pad
+    for (i, row) in rows.enumerated() {
+        var x = pad
+        for c in row {
+            let s = cell(c)
+            NSAttributedString(string: c.caption, attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: NSColor.black])
+                .draw(at: NSPoint(x: x, y: y - captionHeight + 2))
+            let w = CGFloat(c.image.pixelsWide) * c.zoom, h = CGFloat(c.image.pixelsHigh) * c.zoom
+            c.image.draw(in: NSRect(x: x, y: y - captionHeight - h, width: w, height: h), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: [.interpolation: NSImageInterpolation.none.rawValue])
+            x += s.width + pad
+        }
+        y -= heights[i]
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    return rep
+}
+
+// `render-docs --squiggle-variants <folder>` draws the three squiggle variants for picking one:
+// each in the menu bar (light, dark, one number, two numbers) and as the app icon at 16, 32,
+// 128 and 512 pixels, plus one sheet per variant with the small sizes magnified.
+if args.first == "--squiggle-variants", args.count == 2 {
+    let dir = URL(fileURLWithPath: args[1], isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    MainActor.assumeIsolated {
+        func write(_ rep: NSBitmapImageRep, _ name: String) {
+            try! rep.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent(name + ".png"))
+            print("wrote \(name).png \(rep.pixelsWide)x\(rep.pixelsHigh)")
+        }
+        for style in SquiggleStyle.variants {
+            let v = "variant-\(style.name)"
+            var bars: [(caption: String, image: NSBitmapImageRep, zoom: CGFloat)] = []
+            var zoomed: [(caption: String, image: NSBitmapImageRep, zoom: CGFloat)] = []
+            for (dark, sname) in [(false, "light"), (true, "dark")] {
+                for (two, tname, l, r) in [(false, "one-number", "64%", String?.none), (true, "two-numbers", "28%", "61%"), (true, "two-numbers-widest", "100%", "100%")] {
+                    let rep = menuBarStrip(style: style, dark: dark, left: l, right: two ? r : nil, scale: 2)
+                    write(rep, "\(v)-menu-bar-\(tname)-\(sname)")
+                    bars.append(("\(tname) \(sname) (real size at 2x)", rep, 1))
+                    if tname != "two-numbers-widest" { zoomed.append(("\(tname) \(sname), magnified 3x", rep, 3)) }
+                }
+            }
+            var icons: [(caption: String, image: NSBitmapImageRep, zoom: CGFloat)] = []
+            var small: [(caption: String, image: NSBitmapImageRep, zoom: CGFloat)] = []
+            for px in [16, 32, 128, 512] {
+                let r = ImageRenderer(content: WiggleroomMark(.icon, style: style).frame(width: CGFloat(px), height: CGFloat(px)))
+                r.scale = 1
+                let rep = NSBitmapImageRep(cgImage: r.cgImage!)
+                write(rep, "\(v)-app-icon-\(px)")
+                icons.append(("\(px) px", rep, 1))
+                if px <= 32 { small.append(("\(px) px, magnified \(px == 16 ? 12 : 6)x", rep, px == 16 ? 12 : 6)) }
+            }
+            // In the app: the plain squiggle in the text color, light and dark.
+            var plain: [(caption: String, image: NSBitmapImageRep, zoom: CGFloat)] = []
+            for (scheme, sname) in [(ColorScheme.light, "light"), (.dark, "dark")] {
+                let r = ImageRenderer(content: HStack(spacing: 8) {
+                    WiggleroomMark(.plain, style: style).frame(height: 22)
+                    Text("Wiggleroom").font(.system(size: 13, weight: .semibold))
+                }.foregroundStyle(Palette(scheme).text).padding(12).background(Palette(scheme).card).environment(\.colorScheme, scheme))
+                r.scale = 2
+                plain.append(("in the app, \(sname)", NSBitmapImageRep(cgImage: r.cgImage!), 1))
+            }
+            write(sheet([Array(bars.prefix(3)), Array(bars.suffix(3)), Array(zoomed.prefix(2)), Array(zoomed.suffix(2)), small + plain, icons]), "\(v)-sheet")
+        }
+    }
+    exit(0)
+}
+
+// `render-docs --contact-sheets <folder of PNGs> <output folder>` puts the pictures of a render
+// folder on a few big sheets with their names, so every one of them can be looked at.
+if args.first == "--contact-sheets", args.count == 3 {
+    let from = URL(fileURLWithPath: args[1], isDirectory: true), to = URL(fileURLWithPath: args[2], isDirectory: true)
+    try? FileManager.default.createDirectory(at: to, withIntermediateDirectories: true)
+    MainActor.assumeIsolated {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: from.path)) ?? []).filter { $0.hasSuffix(".png") }.sorted()
+        // Similar pictures share a sheet: grouped by the name's first two words.
+        var groups: [(String, [String])] = []
+        for name in names {
+            let key = name.split(separator: "-").prefix(2).joined(separator: "-")
+            if groups.last?.0 == key { groups[groups.count - 1].1.append(name) } else { groups.append((key, [name])) }
+        }
+        var n = 0
+        for (key, files) in groups {
+            for start in stride(from: 0, to: files.count, by: 12) {
+                let chunk = Array(files[start..<min(start + 12, files.count)])
+                var rows: [[(caption: String, image: NSBitmapImageRep, zoom: CGFloat)]] = []
+                for rowStart in stride(from: 0, to: chunk.count, by: 4) {
+                    rows.append(chunk[rowStart..<min(rowStart + 4, chunk.count)].compactMap { name in
+                        guard let data = try? Data(contentsOf: from.appendingPathComponent(name)), let rep = NSBitmapImageRep(data: data) else { return nil }
+                        // Each picture at most 520 pixels wide and 620 tall on the sheet.
+                        let zoom = min(1, 520 / CGFloat(rep.pixelsWide), 620 / CGFloat(rep.pixelsHigh))
+                        return (String(name.dropLast(4)), rep, zoom)
+                    })
+                }
+                n += 1
+                let out = sheet(rows, background: NSColor(white: 0.62, alpha: 1))
+                let name = String(format: "sheet-%02d-%@", n, key)
+                try! out.representation(using: .png, properties: [:])!.write(to: to.appendingPathComponent(name + ".png"))
+                print("wrote \(name).png \(out.pixelsWide)x\(out.pixelsHigh) (\(chunk.count) pictures)")
+            }
+        }
+    }
     exit(0)
 }
 
@@ -53,7 +223,12 @@ if args.first == "--iconset", args.count == 2 {
         let settingsPinned = PreviewStates.threeTools(); settingsPinned.menuBarChoice = .tool(.grok)
         let settingsGone = PreviewStates.threeTools(); settingsGone.grokConnected = false
         settingsGone.grokStatusText = "Not connected"; settingsGone.menuBarChoice = .tool(.grok)
-        let settingsStates = models + [("three-tools", settingsThree), ("three-tools-grok-pinned", settingsPinned), ("grok-pinned-not-connected", settingsGone)]
+        // 0.3.0: two numbers, with a Left and a Right list (the longest titles when nothing is connected).
+        let settingsTwo = PreviewStates.threeTools(); settingsTwo.menuBarChoice = .tool(.claudeCode); settingsTwo.menuBarRight = .tool(.grok)
+        let settingsTwoNone = PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil)
+        settingsTwoNone.menuBarChoice = .tool(.claudeCode); settingsTwoNone.menuBarRight = .tool(.grok)
+        let settingsStates = models + [("three-tools", settingsThree), ("three-tools-grok-pinned", settingsPinned), ("grok-pinned-not-connected", settingsGone),
+                                       ("two-numbers", settingsTwo), ("two-numbers-nothing-connected", settingsTwoNone)]
         for (state, model) in popoversOnly && !settingsToo ? [] : settingsStates {
             let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), title: "Wiggleroom Settings", dark: dark)
             write(r.image, "window-settings-\(state)-\(sname)")
@@ -135,6 +310,15 @@ if args.first == "--iconset", args.count == 2 {
         let pinOne = pinnedTo(.claudeCode, PreviewWindowModel(display: liveBoth))
         let pinWaitingOnly = pinnedTo(.grok, PreviewWindowModel(display: liveBoth)); pinWaitingOnly.grokConnected = true
         let pinNothing = pinnedTo(.codex, PreviewWindowModel(display: nil))
+        // 0.3.0: Tab moved the pick to Grok while the popover is open (the rows hold still, in
+        // the Highest order they opened with), and two numbers with the L and R marks.
+        let heldStill = pinnedTo(.grok, three(codex: liveCodex, grok: grokDisplay())); heldStill.popoverOrder = .highest
+        func sides(_ l: MenuBarChoice, _ r: MenuBarChoice, _ m: PreviewWindowModel) -> PreviewWindowModel { m.menuBarChoice = l; m.menuBarRight = r; m.popoverOrder = l; return m }
+        let twoNumbers = sides(.tool(.claudeCode), .tool(.grok), three(codex: liveCodex, grok: grokDisplay()))
+        let twoHighest = sides(.highest, .tool(.claudeCode), three(codex: liveCodex, grok: grokDisplay()))
+        let twoRightWaiting = sides(.tool(.codex), .tool(.grok), three(codex: liveCodex, grok: nil))
+        let twoRightGone = sides(.tool(.claudeCode), .tool(.grok), three(codex: liveCodex, grok: nil)); twoRightGone.grokConnected = false
+        let twoOneTool = sides(.highest, .tool(.claudeCode), PreviewWindowModel(display: liveBoth))
         for (state, model) in [("weekly-only", PreviewWindowModel(display: liveWeekly)), ("both-limits", PreviewWindowModel(display: liveBoth)),
                                ("two-tools", two), ("two-tools-warning", twoWarning), ("two-tools-pinned-claude-code", pinned),
                                ("two-tools-codex-not-watched", notWatched), ("two-tools-codex-old", codexOld), ("two-tools-fresh-codex-week", fresh), ("codex-waiting", waiting),
@@ -143,7 +327,9 @@ if args.first == "--iconset", args.count == 2 {
                                ("three-tools-grok-not-watched", grokNotWatched), ("grok-only", grokOnly),
                                ("pinned-grok", pinGrok), ("pinned-claude-code", pinClaude), ("pinned-codex-warning", pinCodexWarning),
                                ("pinned-grok-waiting", pinGrokWaiting), ("pinned-grok-old", pinGrokOld), ("pinned-grok-not-connected", pinGone),
-                               ("pinned-one-tool", pinOne), ("pinned-grok-waiting-one-other", pinWaitingOnly), ("pinned-codex-nothing-connected", pinNothing)] {
+                               ("pinned-one-tool", pinOne), ("pinned-grok-waiting-one-other", pinWaitingOnly), ("pinned-codex-nothing-connected", pinNothing),
+                               ("tab-moved-pick-rows-held", heldStill), ("two-numbers-claude-code-grok", twoNumbers), ("two-numbers-highest-claude-code", twoHighest),
+                               ("two-numbers-right-waiting", twoRightWaiting), ("two-numbers-right-not-connected", twoRightGone), ("two-numbers-one-tool", twoOneTool)] {
             let r = WindowHarness.popover(PopoverView(model: model, openSettings: {}), dark: dark)
             write(r.image, "popover-\(state)-\(sname)")
         }
@@ -328,6 +514,14 @@ MainActor.assumeIsolated {
         save(NotificationCenterPicture().padding(16), "setup-2-notification-center-\(sname)", scheme: scheme)
         save(WidgetGalleryPicture(sample: normal).padding(16), "setup-3-widget-gallery-\(sname)", scheme: scheme)
     }
-    save(WiggleroomMark(iconGrid: true).frame(width: 512, height: 512), "icon", scheme: .light)
+    save(WiggleroomMark(.icon).frame(width: 512, height: 512), "icon", scheme: .light)
+    // 0.3.0: the menu bar item with one number and with two, as the menu bar draws it.
+    for (dark, sname) in [(false, "light"), (true, "dark")] {
+        for (name, l, r) in [("one-number", "64%", String?.none), ("two-numbers", "28%", "61%")] {
+            let rep = menuBarStrip(style: .chosen, dark: dark, left: l, right: r, scale: 2)
+            try! rep.representation(using: .png, properties: [:])!.write(to: out.appendingPathComponent("menu-bar-\(name)-\(sname).png"))
+            print("wrote menu-bar-\(name)-\(sname).png")
+        }
+    }
     renderWindows(to: out, all: false)
 }
