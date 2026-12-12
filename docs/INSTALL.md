@@ -69,13 +69,30 @@ What Connect does: nothing in Codex changes. Wiggleroom starts watching Codex's 
 
 If Settings says "Codex not found on this Mac", Codex hasn't been installed or run yet. Run Codex once, then click **Check Again**. If it says "Codex isn't reporting plan limits", you're signed in to Codex with an API key; plan limits are only reported when you sign in with ChatGPT.
 
+## 6. Add Grok (optional)
+
+If you use Grok with the Grok Bot app on this Mac:
+
+1. Open Wiggleroom's Settings and find **Tools**.
+2. Click **Connect** next to Grok. It says "Connected", or "Connected. Your numbers appear the next time Grok Bot updates your usage."
+3. Open Grok Bot (or use it once). Wiggleroom then shows Grok's weekly limit. Compare it with Grok's own usage screen; they should match within a point.
+4. Right-click the widget, choose **Edit Widget**, and set **Tool** to **All tools** or **Grok**.
+
+What Connect does: nothing in Grok changes. Wiggleroom reads one small usage file that Grok Bot keeps on your Mac, and only your weekly percent, its reset time and the time of the reading. xAI doesn't document that file, so a Grok Bot update can stop it working. [How Grok is read](TOOLS.md#how-wiggleroom-treats-grok-bots-usage-file).
+
+If Settings says "Grok Bot not found on this Mac", install or open Grok Bot once, then click **Check Again**. If it says "Grok isn't reporting a plan limit for this account", your Grok plan has no weekly limit to show. If it says "Grok Bot changed its usage file; Wiggleroom needs an update", look for a newer Wiggleroom.
+
 ## Options
 
 In Wiggleroom's Settings:
 
-- **Tools:** connect or disconnect Claude Code and Codex. "More tools" links to [which tools are supported and which are coming](TOOLS.md).
+- **Tools:** connect or disconnect Claude Code, Codex and Grok. "More tools" links to [which tools are supported and which are coming](TOOLS.md).
 - **Alerts:** a notification when a tool passes 90% of a limit (and 75% if you turn it on), for every connected tool and every limit, at most once per level, per tool, per limit. For example: "Codex: 90% of your weekly limit used. Resets Monday 1:00 AM."
-- **Show in the menu bar:** a weekly percent next to a small gauge. **Menu bar shows** picks whose: **Highest of my tools** (the default; hold the pointer over it to see which tool), **Claude Code** or **Codex**. Click it for every tool's limits, with the menu bar's tool first. With both tools, the popover is compact: each tool's weekly limit, plus any other limit at 75% or more.
+- **Menu bar > Show in the menu bar:** a weekly percent next to Wiggleroom's squiggle. **Menu bar shows** picks whose: **Highest of my tools** (the default; hold the pointer over it to see which tool), **Claude Code**, **Codex** or **Grok**. A tool that isn't connected reads "(not connected)". Click the menu bar item for every tool's limits, with the menu bar's tool first. With more than one tool, that list is compact: each tool's weekly limit, plus any other limit at 75% or more.
+- **Pick the menu bar's tool from that list:** click a tool's row, or the round mark in front of it. The row gets a checkmark. The rows hold still while the list is open, and the picked row is on top the next time you open it. Click **Highest of my tools** at the bottom to go back to automatic. The tool you pick always wins: while it has no numbers, the menu bar shows a dash, and the tooltip says why. It never shows another tool's percent.
+- **Switch with one key:** with the list open, **Tab** or the Down arrow moves the menu bar to the next choice, and **Shift-Tab** or the Up arrow goes back. The order is Highest of my tools, Claude Code, Codex, Grok, skipping tools that aren't connected. Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
+- **Menu bar > Show: Two numbers:** pick a **Left** and a **Right**, and the menu bar shows both with the squiggle between them, like `28% ⌇ 61%`. The list marks the two rows with a small L and R. **Tab** changes the left number and **Option-Tab** the right one. The same tool can't be on both sides.
+- **New versions:** Wiggleroom can't look for updates by itself, because it never connects to the internet. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page. The same line is at the bottom of Settings.
 - **Open at login:** keeps the widget current after a restart. On by default after setup.
 - **Reveal Data File** and **Delete All Wiggleroom Data**.
 
@@ -89,8 +106,10 @@ In Wiggleroom's Settings:
 | Dimmed bars | The numbers are over 6 hours old. |
 | "Reset at 1:00 AM, waiting for new numbers" | That limit has reset; fresh numbers come with your next Claude Code reply. |
 | "Connect Wiggleroom to Claude Code" | No numbers yet. Connect, then send a message in Claude Code. |
-| "Codex" with "Connect Codex in Wiggleroom's Settings" | The widget is set to Codex, but there are no Codex numbers yet. Connect Codex (step 5), then run a Codex prompt. |
-| One row per tool, titled with each tool's name | The widget's Tool is All tools. The tool closest to its limit comes first. |
+| "Codex" with "No numbers from Codex yet" | The widget is set to Codex, but there are no Codex numbers yet. Connect Codex (step 5), then run a Codex prompt. If it is connected, the Codex row in Settings says what it is waiting for. |
+| "Grok" with "No numbers from Grok yet" | The widget is set to Grok, but there are no Grok numbers yet. Connect Grok (step 6), then open Grok Bot. If it is connected, the Grok row in Settings says what it is waiting for. |
+| One row per tool, titled with each tool's name | The widget's Tool is All tools. The tool closest to its limit comes first. With three tools the rows are compact: the reset time sits next to the tool's name. |
+| A dash in the menu bar | The tool you picked for the menu bar has no numbers yet, is waiting for new ones, or isn't connected. Hold the pointer over it to see which. |
 | "This copy of Wiggleroom can't share numbers with widgets" | You're running an unsigned build. Use the menu bar item, or install the signed release. |
 
 ## Uninstall
@@ -98,6 +117,6 @@ In Wiggleroom's Settings:
 1. In Wiggleroom's Settings, click **Disconnect** (your previous status line comes back), or **Delete All Wiggleroom Data** (also disconnects).
 2. Click **Quit Wiggleroom** at the bottom of Settings, then drag Wiggleroom to the Trash.
 
-Codex needs nothing undone: Wiggleroom never changed anything in Codex.
+Codex and Grok need nothing undone: Wiggleroom never changed anything in them.
 
 Using Homebrew? `brew uninstall --cask wiggleroom` removes the app (your previous status line keeps working even if you skip step 1), and `--zap` also removes Wiggleroom's files.

@@ -3,6 +3,12 @@
 # using the real WiggleroomCore and WiggleroomUI code.
 # Usage: tools/render-docs.sh [output folder]
 #        tools/render-docs.sh --windows <folder>   (every window and popover state, for checking by eye)
+#        tools/render-docs.sh --popovers <folder>  (only the popover states)
+#        tools/render-docs.sh --popovers-and-settings <folder>  (the popover and Settings states)
+#        tools/render-docs.sh --widgets <folder>   (every widget state, for checking by eye)
+#        tools/render-docs.sh --squiggle-variants <folder>  (the three squiggle variants, menu bar and app icon)
+#        tools/render-docs.sh --contact-sheets <folder of PNGs> <folder>  (a render folder on a few big sheets)
+#        tools/render-docs.sh --before-after <before> <after> <folder> [word ...]  (each picture next to its earlier version)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/docs/images}"
@@ -24,9 +30,15 @@ P="$ROOT/Packages/WiggleroomCore/Sources"
   -emit-module-path "$B/WiggleroomWindows.swiftmodule" "$P"/WiggleroomWindows/*.swift -o "$B/libWiggleroomWindows.a"
 "$SWIFTC" "${COMMON[@]}" -I "$B" -L "$B" -lWiggleroomCore -lWiggleroomUI -lWiggleroomWindows -module-name RenderDocs \
   "$ROOT"/tools/RenderDocs/main.swift -o "$B/render-docs"
-if [ "${1:-}" = "--windows" ]; then
+if [ "${1:-}" = "--before-after" ]; then
+  OUT="$4"; mkdir -p "$OUT"
+  "$B/render-docs" "$@"
+elif [ "${1:-}" = "--contact-sheets" ]; then
+  OUT="$3"; mkdir -p "$OUT"
+  "$B/render-docs" "$1" "$2" "$OUT"
+elif [ "${1:-}" = "--windows" ] || [ "${1:-}" = "--popovers" ] || [ "${1:-}" = "--popovers-and-settings" ] || [ "${1:-}" = "--widgets" ] || [ "${1:-}" = "--squiggle-variants" ]; then
   OUT="$2"; mkdir -p "$OUT"
-  "$B/render-docs" --windows "$OUT"
+  "$B/render-docs" "$1" "$OUT"
 else
   mkdir -p "$OUT"
   "$B/render-docs" "$OUT"

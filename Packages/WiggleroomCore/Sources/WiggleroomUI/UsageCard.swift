@@ -203,7 +203,7 @@ struct EmptyCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: layout == .small ? 6 : 8) {
             HStack(spacing: 8) {
-                WiggleroomMark().frame(width: 22, height: 22)
+                WiggleroomMark().frame(height: 22)
                 Text(layout == .small ? "Wiggleroom" : "Connect Wiggleroom to Claude Code")
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(2)
@@ -243,7 +243,7 @@ struct UnavailableCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                WiggleroomMark().frame(width: 22, height: 22)
+                WiggleroomMark().frame(height: 22)
                 Text("Wiggleroom").font(.system(size: 13, weight: .semibold))
             }
             Text("This copy of Wiggleroom can't share numbers with widgets. Install the signed release from the Wiggleroom website.")

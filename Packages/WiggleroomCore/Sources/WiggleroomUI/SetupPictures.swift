@@ -151,7 +151,7 @@ public struct WidgetGalleryPicture: View {
                 .background(RoundedRectangle(cornerRadius: 7).fill(c.tile))
                 .callout(3)
                 HStack(spacing: 8) {
-                    WiggleroomMark().frame(width: 18, height: 18)
+                    WiggleroomMark(.tile).frame(width: 18, height: 18)
                     Text("Wiggleroom").font(.system(size: 12, weight: .semibold)).foregroundStyle(c.text)
                 }
                 .padding(.horizontal, 6).padding(.vertical, 4)

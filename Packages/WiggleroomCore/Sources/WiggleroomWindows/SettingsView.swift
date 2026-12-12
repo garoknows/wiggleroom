@@ -1,3 +1,4 @@
+import AppKit
 import WiggleroomCore
 import WiggleroomUI
 import SwiftUI
@@ -17,6 +18,12 @@ public struct SettingsView<Model: WindowModel>: View {
         if !model.codexInstalled { return "questionmark.circle" }
         if !model.codexConnected { return "circle" }
         return model.codexStatusText == "Connected" ? "checkmark.circle.fill" : "clock"
+    }
+
+    var grokSymbol: String {
+        if !model.grokInstalled { return "questionmark.circle" }
+        if !model.grokConnected { return "circle" }
+        return model.grokStatusText == "Connected" ? "checkmark.circle.fill" : "clock"
     }
 
     public var body: some View {
@@ -45,11 +52,15 @@ public struct SettingsView<Model: WindowModel>: View {
                     Divider()
                     ToolRow("Codex") {
                         if model.codexConnected {
+                            // The row's words say "Click Check Again" when the watcher stopped: give it that button.
+                            if model.codexStatusText.contains("Check Again") {
+                                Button("Check Again") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
+                            }
                             Button("Disconnect") { model.disconnectCodex() }
                         } else if model.codexInstalled {
                             Button("Connect") { model.connectCodex() }.buttonStyle(.borderedProminent)
                         } else {
-                            Button("Check Again") { model.checkCodexAgain() }
+                            Button("Check Again") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
                         }
                     } status: {
                         Label(model.codexStatusText, systemImage: codexSymbol)
@@ -62,7 +73,29 @@ public struct SettingsView<Model: WindowModel>: View {
                     }
                     .layoutProbe("settings: Codex row")
                     Divider()
-                    Text(.init("More tools: Wiggleroom adds a tool when it offers an official way to read its limits. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
+                    ToolRow("Grok") {
+                        if model.grokConnected {
+                            if model.grokStatusText.contains("Check Again") {
+                                Button("Check Again") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
+                            }
+                            Button("Disconnect") { model.disconnectGrok() }
+                        } else if model.grokInstalled {
+                            Button("Connect") { model.connectGrok() }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button("Check Again") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
+                        }
+                    } status: {
+                        Label(model.grokStatusText, systemImage: grokSymbol)
+                            .foregroundStyle(model.grokConnected && model.grokStatusText == "Connected" ? Color.green : Color.secondary)
+                            .wrapping()
+                        if model.grokConnected {
+                            Text("Wiggleroom reads only your weekly percent, its reset time and the time of the reading, from one small usage file that Grok Bot keeps on this Mac. It never opens Grok Bot's other files and changes nothing in Grok. Grok Bot doesn't document this file, so a Grok Bot update can stop it working.")
+                                .font(.caption).foregroundStyle(.secondary).wrapping()
+                        }
+                    }
+                    .layoutProbe("settings: Grok row")
+                    Divider()
+                    Text(.init("More tools: Wiggleroom adds a tool when it can read the tool's limits on your Mac, without your sign-in and without the internet. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
                         .font(.caption).foregroundStyle(.secondary).wrapping()
                 }
 
@@ -78,6 +111,9 @@ public struct SettingsView<Model: WindowModel>: View {
                         .wrapping()
                     if let codex = model.toolDisplays.first(where: { $0.tool == .codex }) {
                         Text("Codex: \(codex.display.asOfText)").foregroundStyle(.secondary).wrapping()
+                    }
+                    if let grok = model.toolDisplays.first(where: { $0.tool == .grok }) {
+                        Text("Grok: \(grok.display.asOfText)").foregroundStyle(.secondary).wrapping()
                     }
                     if !model.canShareWithWidget {
                         Label("This copy of Wiggleroom isn't signed, so it can't share numbers with widgets. The menu bar item still works. Install the signed release to use the widget.", systemImage: "info.circle")
@@ -99,6 +135,7 @@ public struct SettingsView<Model: WindowModel>: View {
                             }))
                         .disabled(!model.alerts.enabled)
                         .padding(.leading, 18)
+                        .layoutProbe("settings: alerts level \(level)")
                     }
                     if model.alerts.enabled && model.notificationsAllowed == false {
                         HStack(alignment: .firstTextBaseline) {
@@ -113,27 +150,43 @@ public struct SettingsView<Model: WindowModel>: View {
                         .wrapping()
                 }
 
-                SettingsSection("General") {
+                SettingsSection("Menu bar") {
                     SwitchRow("Show in the menu bar", isOn: $model.showMenuBar)
-                    HStack {
-                        Text("Menu bar shows").wrapping()
-                        Spacer(minLength: 8)
-                        Picker("Menu bar shows", selection: $model.menuBarChoice) {
-                            ForEach(MenuBarChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                    Group {
+                        HStack {
+                            Text("Show").wrapping()
+                            Spacer(minLength: 8)
+                            SettingsDropdown(label: "Show", items: [.init(title: "One number"), .init(title: "Two numbers")],
+                                             selected: model.showsTwoNumbers ? 1 : 0) { model.showsTwoNumbers = $0 == 1 }
+                                .settingsDropdown("show")
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
+                        .layoutProbe("settings: menu bar count")
+                        // One number: "Menu bar shows". Two numbers: a Left and a Right list,
+                        // and the same pick can't be on both sides (0.3.0).
+                        sidePicker(model.showsTwoNumbers ? "Left" : "Menu bar shows", side: .left)
+                            .layoutProbe("settings: menu bar picker")
+                        if model.showsTwoNumbers {
+                            sidePicker("Right", side: .right)
+                                .layoutProbe("settings: menu bar right picker")
+                        }
                     }
                     .disabled(!model.showMenuBar)
-                    .layoutProbe("settings: menu bar picker")
+                    Text(model.showsTwoNumbers
+                         ? "The squiggle sits between the two numbers. In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
+                         : "In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the tool right away.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .wrapping()
+                        .layoutProbe("settings: menu bar keys note")
+                }
+
+                SettingsSection("General") {
                     SwitchRow("Open at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                         .layoutProbe("settings: Open at login toggle")
                     Button("Show How to Add the Widget…", action: openSetup)
                 }
 
                 SettingsSection("Your data") {
-                    Text("Wiggleroom keeps only the percent used, the reset times, the limit names and when they were updated, for each tool. It has no network code and never reads your Claude or Codex sign-in.")
+                    Text("Wiggleroom keeps only the percent used, the reset times, the limit names and when they were updated, for each tool. It has no network code and never reads your Claude, Codex or Grok sign-in.")
                         .foregroundStyle(.secondary)
                         .wrapping()
                     HStack {
@@ -145,19 +198,38 @@ public struct SettingsView<Model: WindowModel>: View {
                 }
 
                 SettingsSection(nil) {
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .center) {
+                        WiggleroomMark().frame(height: 15).layoutProbe("settings: about mark")
                         Text("Wiggleroom \(model.version)").foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         Link("Help and source code", destination: URL(string: "https://github.com/garoknows/wiggleroom")!)
                     }
+                    // Wiggleroom can't look for updates by itself (it never connects to the
+                    // internet), so it says where new versions come from. The link opens in the browser.
+                    Text(.init(AppLinks.updateLineMarkdown))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .wrapping()
+                        .layoutProbe("settings: updates line")
+                    // The one place Wiggleroom mentions support. No reminders anywhere else.
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(AppLinks.supportNote).font(.caption).foregroundStyle(.secondary)
+                            .wrapping()
+                        Spacer(minLength: 8)
+                        Link(AppLinks.supportTitle, destination: URL(string: AppLinks.sponsors)!)
+                            .layoutProbe("settings: support link")
+                    }
+                    .layoutProbe("settings: support row")
                     HStack(alignment: .firstTextBaseline) {
                         Text("Wiggleroom runs in the background to keep the widget up to date.").font(.caption).foregroundStyle(.secondary)
                             .wrapping()
                         Spacer(minLength: 8)
                         Button("Quit Wiggleroom") { model.quit() }
+                            .keyboardShortcut("q", modifiers: .command)
+                            .help(PopoverKeys.quitHelp)
                     }
                     .layoutProbe("settings: Quit row")
-                    Text("An independent open-source project. Not made by or affiliated with Anthropic.")
+                    Text("An independent open-source project. Not made by or affiliated with Anthropic, OpenAI or xAI.")
                         .font(.caption).foregroundStyle(.secondary)
                         .wrapping()
                 }
@@ -169,6 +241,11 @@ public struct SettingsView<Model: WindowModel>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: WindowSizes.settings.width, height: WindowSizes.settings.height)
+        // Command-R checks every tool again, the same key as in the menu bar's list. One
+        // invisible button holds the key, because two Check Again buttons can show at once.
+        .background(Button("Check Again") { model.checkAgain() }
+            .keyboardShortcut("r", modifiers: .command)
+            .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true))
         .onAppear { model.refreshConnection(); model.refreshNotificationPermission() }
         .confirmationDialog("Disconnect Wiggleroom from Claude Code?", isPresented: $confirmDisconnect) {
             Button("Disconnect") { model.disconnect() }
@@ -180,6 +257,79 @@ public struct SettingsView<Model: WindowModel>: View {
         } message: {
             Text("This disconnects Wiggleroom from Claude Code (your previous status line comes back), deletes the saved numbers and the widget's copy, and resets Wiggleroom's settings. Backups of your Claude Code settings are kept.")
         }
+    }
+}
+
+extension SettingsView {
+    /// "Menu bar shows", or "Left" and "Right" with two numbers. Built from the tool list: a
+    /// tool that isn't connected is greyed and says "(not connected)", and the other side's
+    /// pick is greyed and says "(on the right)".
+    func sidePicker(_ title: String, side: MenuBarSide) -> some View {
+        HStack {
+            Text(title).wrapping()
+            Spacer(minLength: 8)
+            let options = MenuBarSetup.options(side: side, setup: model.menuBarSetup, connected: model.connectedTools)
+            let current = model.menuBarSetup.choice(side) ?? .default
+            SettingsDropdown(label: title, items: options.map { .init(title: $0.title, enabled: $0.enabled) },
+                             selected: options.firstIndex { $0.choice == current } ?? 0) { index in
+                guard options.indices.contains(index), options[index].enabled else { return }
+                model.menuBarSetup = model.menuBarSetup.picking(options[index].choice, side: side)
+            }
+            .settingsDropdown(side.rawValue)
+        }
+    }
+}
+
+/// A dropdown that is exactly as wide as the room it is given. SwiftUI's own menu picker only
+/// takes a width as a maximum where there is a screen (it shrinks to its text, so three of them
+/// in a column had three widths), so this is AppKit's pop-up button itself.
+struct SettingsDropdown: NSViewRepresentable {
+    struct Item: Equatable {
+        var title: String
+        /// False for a choice that is shown greyed and can't be picked.
+        var enabled = true
+    }
+
+    /// What VoiceOver calls it ("Show", "Left").
+    let label: String
+    let items: [Item]
+    let selected: Int
+    let select: (Int) -> Void
+
+    @MainActor final class Coordinator: NSObject {
+        var select: (Int) -> Void
+        init(select: @escaping (Int) -> Void) { self.select = select }
+        @objc func changed(_ sender: NSPopUpButton) { select(sender.indexOfSelectedItem) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.autoenablesItems = false   // the greyed choices stay greyed
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.changed(_:))
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.select = select
+        if button.itemTitles != items.map(\.title) {
+            button.removeAllItems()
+            button.addItems(withTitles: items.map(\.title))
+        }
+        for (index, item) in items.enumerated() { button.item(at: index)?.isEnabled = item.enabled }
+        if button.indexOfSelectedItem != selected { button.selectItem(at: selected) }
+        button.isEnabled = context.environment.isEnabled
+        button.setAccessibilityLabel(label)
+    }
+
+    /// As wide as it is told to be, and as tall as a pop-up button is.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSPopUpButton, context: Context) -> CGSize? {
+        let own = nsView.intrinsicContentSize
+        return CGSize(width: proposal.width ?? own.width, height: own.height)
     }
 }
 
@@ -249,6 +399,14 @@ struct SwitchRow: View {
 }
 
 extension View {
+    /// A dropdown in Settings: every one has the same fixed width and sits at the right end of
+    /// its row, so both edges line up in one column whatever each one shows. The probe measures
+    /// the control itself, not the room it was given.
+    func settingsDropdown(_ name: String) -> some View {
+        layoutProbe("settings: dropdown \(name)")
+            .frame(width: WindowSizes.settingsDropdownWidth, alignment: .trailing)
+    }
+
     /// Text that wraps onto more lines instead of making its row wider.
     func wrapping() -> some View {
         fixedSize(horizontal: false, vertical: true)

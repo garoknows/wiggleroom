@@ -143,8 +143,8 @@ import Testing
         let claude = tool(.claudeCode, session: 95, week: 41)
         let codex = tool(.codex, session: 5, week: 60)
         #expect(MenuBarChoice.highest.pick(from: [claude, codex])?.tool == .codex)
-        #expect(MenuBarChoice.claudeCode.pick(from: [claude, codex])?.tool == .claudeCode)
-        #expect(MenuBarChoice.codex.pick(from: [claude])?.tool == nil)
+        #expect(MenuBarChoice.tool(.claudeCode).pick(from: [claude, codex])?.tool == .claudeCode)
+        #expect(MenuBarChoice.tool(.codex).pick(from: [claude])?.tool == nil)
         #expect(MenuBarChoice.highest.pick(from: [])?.tool == nil)
         // A tie goes to Claude Code, and a tool without numbers never wins.
         #expect(MenuBarChoice.highest.pick(from: [tool(.codex, session: 1, week: 41), tool(.claudeCode, session: 1, week: 41)])?.tool == .claudeCode)
@@ -170,11 +170,15 @@ import Testing
         #expect(claude.title == " 41%")
         #expect(claude.tooltip == "Wiggleroom: Claude Code, This week 41% used")
         #expect(MenuBarText.make(choice: .highest, picked: tool(.claudeCode, week: 41)).title == " 41%")
-        #expect(MenuBarText.make(choice: .codex, picked: tool(.codex, week: 41)).title == " 41%")
+        #expect(MenuBarText.make(choice: .tool(.codex), picked: tool(.codex, week: 41)).title == " 41%")
     }
 
     @Test func noNumbersYet() {
-        #expect(MenuBarText.make(choice: .codex, picked: nil) == ("", "Wiggleroom: no numbers from Codex yet"))
-        #expect(MenuBarText.make(choice: .highest, picked: nil) == ("", "Wiggleroom: no numbers yet"))
+        // 0.3: a pinned tool without numbers shows a dash and says why (it was a blank title and
+        // "no numbers from Codex yet" in 0.2). MenuBarChoiceTests covers every case.
+        let pinned = MenuBarState.make(choice: .tool(.codex), tools: [], connected: [.codex])
+        #expect(pinned.title == " \u{2013}" && pinned.tooltip == "Wiggleroom: Codex has no numbers yet")
+        let highest = MenuBarState.make(choice: .highest, tools: [], connected: [])
+        #expect(highest.title == "" && highest.tooltip == "Wiggleroom: no numbers yet")
     }
 }

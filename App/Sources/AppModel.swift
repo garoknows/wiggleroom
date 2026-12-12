@@ -26,6 +26,21 @@ final class AppModel: WindowModel {
 
     @Published var showMenuBar: Bool { didSet { defaults.set(showMenuBar, forKey: Keys.menuBar); onMenuBarChange?(showMenuBar) } }
     @Published var menuBarChoice: MenuBarChoice { didSet { defaults.set(menuBarChoice.rawValue, forKey: Keys.menuBarChoice) } }
+    /// The right number's pick, or nil for one number (0.3.0). Saved on every change, so a pick
+    /// made with Tab survives a relaunch. Nothing is kept for it while one number is shown.
+    @Published var menuBarRight: MenuBarChoice? {
+        didSet {
+            if let saved = MenuBarSetup(left: menuBarChoice, right: menuBarRight).savedRight {
+                defaults.set(saved, forKey: Keys.menuBarRight)
+            } else {
+                defaults.removeObject(forKey: Keys.menuBarRight)
+            }
+        }
+    }
+    /// The pick the popover's rows were ordered by when it last opened.
+    @Published var popoverOrder: MenuBarChoice?
+    /// The rows' order at that moment, so new numbers don't move them while it is open.
+    @Published var popoverRows: [Tool] = []
 
     // Codex (0.2). Connecting is only an opt-in: nothing in Codex changes.
     @Published private(set) var codexConnected: Bool
@@ -34,6 +49,14 @@ final class AppModel: WindowModel {
     @Published private(set) var codexWatcherState: CodexWatcher.State = .stopped
     let codexPaths = CodexPaths(home: WiggleroomPaths.currentUser().home)
     private var codexWatcher: CodexWatcher?
+
+    // Grok (0.3). Connecting is only an opt-in: nothing in Grok or Grok Bot changes.
+    @Published private(set) var grokConnected: Bool
+    @Published private(set) var grokStatus: GrokStatus = .waiting
+    @Published private(set) var grokSnapshot: UsageSnapshot?
+    @Published private(set) var grokWatcherState: GrokWatcher.State = .stopped
+    let grokPaths = GrokBotPaths(home: WiggleroomPaths.currentUser().home)
+    private var grokWatcher: GrokWatcher?
     @Published var alerts: AlertSettings { didSet { saveAlerts() } }
 
     var onMenuBarChange: ((Bool) -> Void)?
@@ -46,13 +69,18 @@ final class AppModel: WindowModel {
         static let alertRecord = "alertRecord"
         static let setupDone = "setupDone"
         static let menuBarChoice = "menuBarShows"
+        static let menuBarRight = "menuBarShowsRight"
         static let codexConnected = "codexConnected"
+        static let grokConnected = "grokConnected"
     }
 
     init() {
         showMenuBar = defaults.bool(forKey: Keys.menuBar)   // off by default (PRD section 5)
-        menuBarChoice = defaults.string(forKey: Keys.menuBarChoice).flatMap(MenuBarChoice.init(rawValue:)) ?? .default
+        let setup = MenuBarSetup.stored(left: defaults.string(forKey: Keys.menuBarChoice), right: defaults.string(forKey: Keys.menuBarRight))
+        menuBarChoice = setup.left
+        menuBarRight = setup.right
         codexConnected = defaults.bool(forKey: Keys.codexConnected)   // off until the user connects
+        grokConnected = defaults.bool(forKey: Keys.grokConnected)     // off until the user connects
         if let d = defaults.data(forKey: Keys.alerts), let a = try? JSONDecoder().decode(AlertSettings.self, from: d) {
             alerts = a
         } else {
@@ -79,8 +107,13 @@ final class AppModel: WindowModel {
             codexSnapshot = CodexStore.load(paths: paths)
             startCodexWatcher()
         }
+        if grokConnected {
+            grokSnapshot = GrokStore.load(paths: paths)
+            startGrokWatcher()
+        }
         refresh()
         refreshCodex()
+        refreshGrok()
         refreshNotificationPermission()
         // Once a minute: "As of" turns amber, bars dim, resets pass. Cheap: nothing is read from disk.
         clock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -106,13 +139,25 @@ final class AppModel: WindowModel {
         evaluateAlerts()
     }
 
+    /// A connected tool's numbers, or nil. The switch has no catch-all case, so the compiler
+    /// refuses a tool added later until it is handled here.
+    func usage(of tool: Tool) -> UsageSnapshot? {
+        switch tool {
+        case .claudeCode: snapshot
+        case .codex: codexConnected ? codexSnapshot : nil
+        case .grok: grokConnected ? grokSnapshot : nil
+        }
+    }
+
+    /// Every connected tool that has numbers: the one list the widgets and the alerts both use.
+    var toolSnapshots: [ToolSnapshot] {
+        Tool.allCases.compactMap { tool in usage(of: tool).map { ToolSnapshot(tool: tool, usage: $0) } }
+    }
+
     /// Hands every connected tool's numbers to the widget (and 0.1's file for Claude Code).
     func publishToWidget() {
         guard let folder = groupFolder else { return }
-        var tools: [ToolSnapshot] = []
-        if let snapshot { tools.append(ToolSnapshot(tool: .claudeCode, usage: snapshot)) }
-        if codexConnected, let codexSnapshot { tools.append(ToolSnapshot(tool: .codex, usage: codexSnapshot)) }
-        if AppGroupFiles.publishTools(tools, to: folder, now: now) { WidgetCenter.shared.reloadAllTimelines() }
+        if AppGroupFiles.publishTools(toolSnapshots, to: folder, now: now) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     // MARK: Codex
@@ -152,6 +197,15 @@ final class AppModel: WindowModel {
         publishToWidget()
     }
 
+    /// Command-R: reads every tool's numbers again now, and starts any watcher that had stopped.
+    func checkAgain() {
+        watcher?.arm()
+        refreshConnection()
+        refresh()
+        if codexConnected { checkCodexAgain() }
+        if grokConnected { checkGrokAgain() }
+    }
+
     /// "Check again" after installing Codex.
     func checkCodexAgain() {
         codexWatcher?.arm()
@@ -176,11 +230,80 @@ final class AppModel: WindowModel {
         codexSnapshot.map { UsageFormatter.display($0, context: DisplayContext(now: now)) }
     }
 
+    // MARK: Grok
+
+    /// Runs the Grok reader. New good numbers replace the old ones; a failed read never does
+    /// (lesson 12), so a format change keeps the last numbers and lets "as of" go stale.
+    func refreshGrok() {
+        guard grokConnected else { return }
+        now = Date()
+        let reading = GrokBotCacheReader.read(paths: grokPaths, now: now)
+        if reading.status != grokStatus { grokStatus = reading.status }
+        let kept = GrokPolicy.keep(current: grokSnapshot, reading: reading, now: now)
+        if kept != grokSnapshot {
+            grokSnapshot = kept
+            if let kept { try? GrokStore.save(kept, paths: paths) } else { GrokStore.remove(paths: paths) }
+        }
+        publishToWidget()
+        evaluateAlerts()
+    }
+
+    func connectGrok() {
+        grokConnected = true
+        defaults.set(true, forKey: Keys.grokConnected)
+        startGrokWatcher()
+        refreshGrok()
+    }
+
+    /// Stops watching, and removes Grok's numbers from Wiggleroom and the widget.
+    /// Nothing in Grok Bot's own folder is touched.
+    func disconnectGrok() {
+        grokWatcher?.stop()
+        grokWatcher = nil
+        grokWatcherState = .stopped
+        grokConnected = false
+        defaults.set(false, forKey: Keys.grokConnected)
+        grokSnapshot = nil
+        grokStatus = .waiting
+        GrokStore.remove(paths: paths)
+        publishToWidget()
+    }
+
+    /// "Check again" after installing Grok Bot.
+    func checkGrokAgain() {
+        grokWatcher?.arm()
+        if grokConnected { refreshGrok() } else { objectWillChange.send() }
+    }
+
+    var grokInstalled: Bool {
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: grokPaths.appFolder.path, isDirectory: &isDir) && isDir.boolValue
+    }
+
+    private func startGrokWatcher() {
+        let w = grokWatcher ?? GrokWatcher(paths: grokPaths)
+        w.onChange = { [weak self] in self?.refreshGrok() }
+        w.onState = { [weak self] s in self?.grokWatcherState = s }
+        grokWatcher = w
+        w.start()
+        grokWatcherState = w.state
+    }
+
+    var grokDisplay: UsageDisplay? {
+        grokSnapshot.map { UsageFormatter.display($0, context: DisplayContext(now: now)) }
+    }
+
+    var grokStatusText: String {
+        GrokStatusText.text(connected: grokConnected, installed: grokInstalled, status: grokStatus,
+                            watching: grokWatcherState == .watching, hasNumbers: grokSnapshot != nil)
+    }
+
     /// Every connected tool with numbers, closest to a limit first.
     var toolDisplays: [ToolDisplay] {
         var out: [ToolDisplay] = []
         if let d = display { out.append(ToolDisplay(tool: .claudeCode, display: d)) }
         if codexConnected, let d = codexDisplay { out.append(ToolDisplay(tool: .codex, display: d)) }
+        if grokConnected, let d = grokDisplay { out.append(ToolDisplay(tool: .grok, display: d)) }
         return ToolDisplay.closestFirst(out)
     }
 
@@ -188,6 +311,7 @@ final class AppModel: WindowModel {
         var out: [Tool] = []
         if isConnected || snapshot != nil { out.append(.claudeCode) }
         if codexConnected { out.append(.codex) }
+        if grokConnected { out.append(.grok) }
         return out
     }
 
@@ -254,10 +378,7 @@ final class AppModel: WindowModel {
     func evaluateAlerts() {
         guard notificationsAllowed == true else { return }
         let record = defaults.data(forKey: Keys.alertRecord).flatMap { try? JSONDecoder().decode(AlertRecord.self, from: $0) } ?? AlertRecord()
-        var tools: [ToolSnapshot] = []
-        if let snapshot { tools.append(ToolSnapshot(tool: .claudeCode, usage: snapshot)) }
-        if codexConnected, let codexSnapshot { tools.append(ToolSnapshot(tool: .codex, usage: codexSnapshot)) }
-        let result = AlertPlanner.evaluate(tools: tools, settings: alerts, record: record, now: Date())
+        let result = AlertPlanner.evaluate(tools: toolSnapshots, settings: alerts, record: record, now: Date())
         if result.record != record, let d = try? JSONEncoder().encode(result.record) { defaults.set(d, forKey: Keys.alertRecord) }
         for alert in result.alerts {
             let content = UNMutableNotificationContent()
@@ -320,6 +441,7 @@ final class AppModel: WindowModel {
             }
         }
         if codexConnected { disconnectCodex() }
+        if grokConnected { disconnectGrok() }
         let problems = DataEraser.eraseAll(paths: paths, appGroupFolder: groupFolder)
         if let id = Bundle.main.bundleIdentifier { defaults.removePersistentDomain(forName: id) }
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
@@ -327,6 +449,7 @@ final class AppModel: WindowModel {
         WidgetCenter.shared.reloadAllTimelines()
         showMenuBar = false
         menuBarChoice = .default
+        menuBarRight = nil
         alerts = .default
         notes.append(problems.isEmpty ? "All Wiggleroom data was deleted." : "Some files couldn't be deleted: \(problems.joined(separator: "; ")).")
         lastMessage = notes.joined(separator: " ")
@@ -349,7 +472,12 @@ final class AppModel: WindowModel {
         case .waitingForCodex: .problem(WatcherSummary.codexNotFound)
         case .stopped: .problem(WatcherSummary.codexStopped)
         }
-        return WatcherSummary.lines(tools: connectedTools, claudeCode: claude, codex: codex)
+        let grok: WatchStatus = switch grokWatcherState {
+        case .watching: .watching
+        case .waitingForGrok: .problem(WatcherSummary.folderMissing)
+        case .stopped: .problem(WatcherSummary.stopped)
+        }
+        return WatcherSummary.lines(tools: connectedTools, status: [.claudeCode: claude, .codex: codex, .grok: grok])
     }
 
     var canShareWithWidget: Bool { groupFolder != nil }

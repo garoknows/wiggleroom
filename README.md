@@ -1,18 +1,18 @@
 # Wiggleroom
 
-**Every AI coding limit in one glance, in Mac Notification Center.** See how much of your Claude Code and Codex plans' weekly and 5-hour limits you've used, and when each one resets, without opening anything.
+**Every AI coding limit in one glance, in Mac Notification Center.** See how much of your Claude Code, Codex and Grok plans' limits you've used, and when each one resets, without opening anything.
 
 <p>
-  <img src="docs/images/widget-medium-dark-all-tools.png" width="364" alt="Wiggleroom medium widget in dark mode, All tools: Codex 64% used this week, resets Monday 1:00 AM; Claude Code 41% used this week, resets Monday 1:00 AM; as of 2:41 PM">
+  <img src="docs/images/widget-medium-dark-all-tools-three.png" width="364" alt="Wiggleroom medium widget in dark mode, All tools: Codex 64% used this week, resets Monday 1:00 AM; Claude Code 41% used this week, resets Monday 1:00 AM; Grok 27% used this week, resets Sunday 7:45 PM; as of 2:39 PM">
   <img src="docs/images/widget-small-light-normal.png" width="170" alt="Wiggleroom small widget in light mode: Claude Code, this week 41%, resets Mon 1:00 AM">
 </p>
 
-Wiggleroom is a free, open-source widget (plus an optional menu bar item) for people who use **Claude Code** on a Pro, Max or Ultra plan, **Codex** with a ChatGPT plan, or both. It shows the same numbers as each tool's own usage display.
+Wiggleroom is a free, open-source widget (plus an optional menu bar item) for people who use **Claude Code** on a Pro, Max or Ultra plan, **Codex** with a ChatGPT plan, **Grok** (through the Grok Bot app), or any mix of them. It shows the same numbers as each tool's own usage display.
 
-- **No sign-in, no tokens, no internet.** Wiggleroom has no network code at all. It never reads your Claude or Codex login, the Keychain or browser cookies.
+- **No sign-in, no tokens, no internet.** Wiggleroom has no network code at all. It never reads your Claude, Codex or Grok login, the Keychain or browser cookies.
 - **Keeps almost nothing.** Only the percent used, the reset times, the limit names and when they were updated, for each tool.
-- **Leaves your setup alone.** Your existing Claude Code status line keeps working exactly as before, and Disconnect puts your settings back. Connecting Codex changes nothing in Codex.
-- **Only official channels.** A tool is added only when it hands out its limits in a way its maker supports. See [which tools are supported and which are coming](docs/TOOLS.md).
+- **Leaves your setup alone.** Your existing Claude Code status line keeps working exactly as before, and Disconnect puts your settings back. Connecting Codex or Grok changes nothing in them.
+- **Only what's already on your Mac.** A tool is added only when it hands its limits to Wiggleroom or writes them on your Mac itself. [Which tools are supported, how solid each source is, and which are coming](docs/TOOLS.md).
 
 [Website](https://garoknows.github.io/wiggleroom/) · [Download](https://github.com/garoknows/wiggleroom/releases) · [Install guide](docs/INSTALL.md) · [Tools](docs/TOOLS.md) · [Privacy](docs/PRIVACY.md)
 
@@ -30,6 +30,8 @@ The Wiggleroom app notices the new file, checks it, and passes it to the widget.
 
 **Codex** works differently, because it has no status line command yet. After each reply, Codex writes a usage event into its own session log on your Mac. When you click **Connect** next to Codex in Settings, Wiggleroom starts watching that folder and, after each reply, reads only the usage numbers from the end of the newest log, read-only. Nothing in Codex changes, and nothing else from the log is kept. [More about how Codex is read](docs/TOOLS.md#how-wiggleroom-treats-codexs-log).
 
+**Grok** works through the Grok Bot app, which keeps a small file with your weekly usage on your Mac. When you click **Connect** next to Grok, Wiggleroom reads only that file: the percent used, the reset time and the time of the reading. xAI doesn't document this file, so a Grok Bot update can stop it working; Wiggleroom then says so instead of guessing. [More about how Grok is read](docs/TOOLS.md#how-wiggleroom-treats-grok-bots-usage-file).
+
 ```
 Claude Code ──(status line data)──> wiggleroom-statusline ──> your usual status line (unchanged)
                                          │
@@ -43,7 +45,7 @@ Claude Code ──(status line data)──> wiggleroom-statusline ──> your u
 2. Open Wiggleroom from Applications. A setup window appears.
 3. Click **Connect to Claude Code**, then send any message in Claude Code.
 4. Add the widget: click the date and time in the menu bar, scroll down, click **Edit Widgets**, search for Wiggleroom, and click the green **+**.
-5. Use Codex too? Open Wiggleroom's Settings, go to **Tools**, and click **Connect** next to Codex. Then right-click the widget, choose **Edit Widget**, and set **Tool** to **All tools** (or Codex).
+5. Use Codex or Grok too? Open Wiggleroom's Settings, go to **Tools**, and click **Connect** next to Codex or Grok. Then right-click the widget, choose **Edit Widget**, and set **Tool** to **All tools** (or to that tool).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-setup-dark.png">
@@ -58,31 +60,41 @@ You can also install it with Homebrew:
 brew install --cask garoknows/tap/wiggleroom
 ```
 
+Wiggleroom never connects to the internet, so it can't look for updates by itself. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page.
+
 ### Tried the Headroom preview?
 
 For one day this app was published as an unsigned preview called Headroom. It was renamed because another Mac app already uses that name. If you installed it: open Headroom, click **Disconnect** in its Settings, quit it, and move it to the Trash. Then install Wiggleroom as above. If you skip this, Wiggleroom still handles it: Connect replaces the Headroom entry in your status line setting and keeps your own status line, and **Delete All Wiggleroom Data** also clears the preview's old folder.
 
 ## Good to know
 
-- **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are. It turns amber after 30 minutes, and the bars dim after 6 hours.
-- **Reset times are always right,** because both tools report the exact moment each limit resets. After a reset, Wiggleroom says "Reset at 1:00 AM, waiting for new numbers" instead of guessing 0%. Percentages round up, so Wiggleroom never shows less than you've used.
+- **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Grok's arrive when the Grok Bot app updates its own usage view. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are. It turns amber after 30 minutes, and the bars dim after 6 hours.
+- **Reset times are always right,** because each tool reports the exact moment its limit resets. After a reset, Wiggleroom says "Reset at 1:00 AM, waiting for new numbers" instead of guessing 0%. Percentages round up, so Wiggleroom never shows less than you've used.
 - **Plans without a 5-hour limit** show only the weekly row.
 - **Signed in with an API key** (not a Claude or ChatGPT plan)? The tool doesn't report plan limits then, so Wiggleroom says so instead of showing 0%.
-- **Widget:** right-click it and choose **Edit Widget** to pick the **Tool**: Claude Code, Codex or All tools. The small size shows one weekly limit (with All tools, the tool with the highest weekly percent); the medium size shows both limits of one tool, or one weekly row per tool.
+- **Widget:** right-click it and choose **Edit Widget** to pick the **Tool**: Claude Code, Codex, Grok or All tools. The small size shows one weekly limit (with All tools, the tool with the highest weekly percent); the medium size shows both limits of one tool, or one weekly row per tool (up to three).
 - **Alerts:** optional notifications when a tool passes 90% (or 75%) of a limit, at most once per level, per tool, per limit.
-- **Menu bar:** optional, off by default. Shows the highest weekly percent of your tools, or the tool you pick in Settings. Hold the pointer over it to see which tool. Click it for every tool's limits: the menu bar's tool first, and in a compact view (each tool's weekly limit, plus any other limit at 75% or more) when you use both.
+- **Menu bar:** optional, off by default. Shows Wiggleroom's squiggle and the highest weekly percent of your tools, or the one tool you pick. Hold the pointer over it to see which tool. Click it for every tool's limits, in a compact view (each tool's weekly limit, plus any other limit at 75% or more) when you use more than one.
+- **Pick the menu bar's tool:** click a tool's row in that list (or the round mark in front of it). The row gets a checkmark, and the menu bar shows that tool from then on. The rows hold still while the list is open; the picked row is on top the next time you open it. **Highest of my tools** at the bottom switches back to automatic. A tool you picked always wins: while it has no numbers, the menu bar shows a dash, never another tool's percent.
+- **Switch with one key:** with that list open, press **Tab** (or the Down arrow) to move the menu bar to the next choice, and **Shift-Tab** (or the Up arrow) to go back. The menu bar changes at once and the pick is saved. The order is always Highest of my tools, Claude Code, Codex, Grok; tools that aren't connected are skipped. The other controls have keys too: Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
+- **Two numbers:** in Settings, under **Menu bar**, set **Show** to **Two numbers** and pick a **Left** and a **Right**. The menu bar then shows both with the squiggle between them, like `28% ⌇ 61%`, and the list marks the two rows with a small L and R. **Tab** changes the left number and **Option-Tab** the right one. A side whose tool has no numbers shows a dash, never another tool's percent. The same tool can't be on both sides.
 - **Status line note:** Claude Code shows fewer keyboard hints whenever any status line is set. If you had no status line before, connecting Wiggleroom adds an empty one, so you may notice those hints are gone.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-two-numbers-dark.png">
+  <img src="docs/images/menu-bar-two-numbers-light.png" width="236" alt="The menu bar with Wiggleroom showing two numbers, 28% and 61%, with its squiggle between them.">
+</picture>
 
 ## Uninstall
 
-1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete All Wiggleroom Data**, which also disconnects). Your previous status line comes back. Codex needs nothing undone.
+1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete All Wiggleroom Data**, which also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
 2. Click **Quit Wiggleroom** at the bottom of Settings, then drag Wiggleroom to the Trash.
 
 If you delete the app without disconnecting, your previous status line keeps working: the setting Wiggleroom wrote runs it directly when Wiggleroom is gone. Disconnecting is still the tidy way, because it removes Wiggleroom's entry from your settings. Backups of your settings are in `~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/`.
 
 ## Privacy
 
-Wiggleroom stores a few small files of numbers: Claude Code's and Codex's in `~/Library/Application Support/io.github.garoknows.wiggleroom/` (readable only by you) and a copy in the app's shared container for the widget. It never connects to the internet, and it never writes anything in Codex's folder. See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is stored and what is never touched.
+Wiggleroom stores a few small files of numbers: Claude Code's, Codex's and Grok's in `~/Library/Application Support/io.github.garoknows.wiggleroom/` (readable only by you) and a copy in the app's shared container for the widget. It never connects to the internet, and it never writes anything in Codex's, Grok's or Grok Bot's folders. See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is stored and what is never touched.
 
 ## Build from source
 
@@ -96,6 +108,10 @@ open Wiggleroom.xcodeproj
 
 Builds are signed "to run locally" by default. Unsigned builds can't share data with the widget (macOS only allows that for signed apps), so use the menu bar item, or copy `Config/Signing.example.xcconfig` to `Config/Signing.xcconfig` and add your Apple Developer Team ID.
 
+## Support Wiggleroom
+
+Wiggleroom is free and open source. If it's useful to you, you can [sponsor its development](https://github.com/sponsors/garoknows). Tips help keep it going.
+
 ## License and credits
 
-[MIT](LICENSE). Wiggleroom is an independent project. It is not made by, affiliated with or endorsed by Anthropic or OpenAI. "Claude", "Claude Code" and "Codex" are used only to describe what Wiggleroom works with.
+[MIT](LICENSE). Wiggleroom is an independent project. It is not made by, affiliated with or endorsed by Anthropic, OpenAI or xAI. "Claude", "Claude Code", "Codex", "Grok", "Grok Bot" and "Grok Build" are used only to describe what Wiggleroom works with.

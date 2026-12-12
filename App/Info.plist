@@ -29,7 +29,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 garoknows. MIT License. Not affiliated with Anthropic.</string>
+	<string>© 2026 garoknows. MIT License. Not affiliated with Anthropic, OpenAI or xAI.</string>
 	<key>WiggleroomAppGroup</key>
 	<string>$(WIGGLEROOM_APP_GROUP)</string>
 </dict>

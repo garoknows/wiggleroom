@@ -24,7 +24,7 @@ public struct SetupView<Model: WindowModel>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(spacing: 14) {
-                    WiggleroomMark().frame(width: 52, height: 52).layoutProbe("setup: title icon")
+                    WiggleroomMark(.tile).frame(width: 52, height: 52).layoutProbe("setup: title icon")
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Welcome to Wiggleroom").font(.title.bold())
                         Text("See how much of your Claude plan you've used, right in Notification Center.").foregroundStyle(.secondary)

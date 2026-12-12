@@ -52,9 +52,9 @@ import Testing
         let codex = tool(.codex, session: 5, week: 60)
         #expect(MenuBarChoice.highest.popoverOrder([claude, codex]).map(\.tool) == [.codex, .claudeCode])
         // Pinned to Claude Code: Claude Code on top, even though Codex's weekly is higher.
-        #expect(MenuBarChoice.claudeCode.popoverOrder([codex, claude]).map(\.tool) == [.claudeCode, .codex])
+        #expect(MenuBarChoice.tool(.claudeCode).popoverOrder([codex, claude]).map(\.tool) == [.claudeCode, .codex])
         // Pinned to a tool that has no numbers: the rest keep the "Highest" order.
-        #expect(MenuBarChoice.codex.popoverOrder([claude]).map(\.tool) == [.claudeCode])
+        #expect(MenuBarChoice.tool(.codex).popoverOrder([claude]).map(\.tool) == [.claudeCode])
     }
 }
 

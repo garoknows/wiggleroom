@@ -1,8 +1,10 @@
 import AppKit
 import SwiftUI
+import WiggleroomUI
 
 /// How the app puts SwiftUI into windows and the popover. The layout tests and the docs renders
-/// call the same functions, so they measure exactly what the app shows.
+/// build the windows with `makeWindow` and the popover's content with `makePopoverContent`, the
+/// same functions the app uses. They never show the real NSPopover: only the opt-in test does.
 @MainActor
 public enum WindowFactory {
     public static func makeWindow<V: View>(title: String, root: V) -> NSWindow {
@@ -16,18 +18,29 @@ public enum WindowFactory {
 
     /// The popover follows its content's height, so it has no empty space below the card.
     public static func makePopover<V: View>(root: V) -> NSPopover {
+        let p = NSPopover()
+        p.behavior = .transient
+        p.contentViewController = makePopoverContent(root: root)
+        return p
+    }
+
+    /// What goes inside the popover. The offscreen harness lays out this same controller.
+    public static func makePopoverContent<V: View>(root: V) -> NSHostingController<V> {
         let hosting = NSHostingController(rootView: root)
         // Without this the popover keeps AppKit's default size and the card stretches to fill it.
         hosting.sizingOptions = [.preferredContentSize]
-        let p = NSPopover()
-        p.behavior = .transient
-        p.contentViewController = hosting
-        return p
+        return hosting
     }
 }
 
-/// Opens a window or the popover offscreen and reports what it really looks like: the window's
-/// size, each layout probe's frame and a picture. Used by the layout tests and the docs renders.
+/// Lays out a window or the popover's content at its real size and reports what it really looks
+/// like: the size, each layout probe's frame and a picture. Used by the layout tests and the
+/// docs renders.
+///
+/// Nothing is ever shown (0.3.0): the window is built, laid out and drawn into a picture, but
+/// never ordered onto the screen, the same way the widget pictures are made. Until 0.3.0 the
+/// harness moved each window far off screen and ordered it front, and the titled windows
+/// flashed on the real screen during test runs.
 @MainActor
 public enum WindowHarness {
     public struct Result {
@@ -43,6 +56,10 @@ public enum WindowHarness {
         public var fullImage: NSBitmapImageRep? = nil
     }
 
+    /// How many windows the harness has asked AppKit to show. Stays 0 unless the opt-in
+    /// visible popover (below) is used.
+    public private(set) static var shownWindows = 0
+
     /// `legacyScrollers` draws scroll bars the way "Show scroll bars: Always" does (they take
     /// room instead of floating over the content), as on a Mac with a mouse plugged in.
     public static func window<V: View>(_ root: V, title: String = "", dark: Bool, legacyScrollers: Bool = false) -> Result {
@@ -50,32 +67,31 @@ public enum WindowHarness {
         let recorder = LayoutRecorder()
         let w = WindowFactory.makeWindow(title: title, root: root.environment(\.layoutRecorder, recorder))
         w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        w.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
         let result = settle(w, recorder: recorder, legacyScrollers: legacyScrollers)
         w.close()
         return result
     }
 
+    /// The popover's content, laid out as the popover lays it out: 320 points wide and as tall
+    /// as the content asks for (`preferredContentSize`, which is what NSPopover follows).
     public static func popover<V: View>(_ root: V, dark: Bool) -> Result {
         _ = NSApplication.shared
         let recorder = LayoutRecorder()
-        let p = WindowFactory.makePopover(root: root.environment(\.layoutRecorder, recorder))
-        p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        p.animates = false
-        let anchorWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
-        anchorWindow.isReleasedWhenClosed = false
-        anchorWindow.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
-        anchorWindow.orderFrontRegardless()
-        let anchor = NSView(frame: NSRect(x: 190, y: 880, width: 20, height: 20))
-        anchorWindow.contentView?.addSubview(anchor)
-        p.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
-        var result = Result(contentSize: .zero, fittingSize: .zero, visibleWidth: 0, frames: [:], image: nil)
-        if let w = p.contentViewController?.view.window {
-            result = settle(w, recorder: recorder, legacyScrollers: false)
-            result.contentSize = p.contentSize
+        let hosting = WindowFactory.makePopoverContent(root: root.environment(\.layoutRecorder, recorder))
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 900), styleMask: [.borderless], backing: .buffered, defer: true)
+        w.isReleasedWhenClosed = false
+        w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        w.contentViewController = hosting
+        // Let the content report its size, then give the window exactly that, as the popover does.
+        for _ in 0..<2 {
+            hosting.view.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            let want = hosting.preferredContentSize
+            if want.width > 0, want.height > 0 { w.setContentSize(want) }
         }
-        p.close()
-        anchorWindow.close()
+        var result = settle(w, recorder: recorder, legacyScrollers: false)
+        result.contentSize = hosting.preferredContentSize
+        w.close()
         return result
     }
 
@@ -83,7 +99,6 @@ public enum WindowHarness {
         guard let view = w.contentViewController?.view ?? w.contentView else {
             return Result(contentSize: .zero, fittingSize: .zero, visibleWidth: 0, frames: [:], image: nil)
         }
-        w.orderFrontRegardless()
         var scrollerWidth: CGFloat = 0
         for _ in 0..<3 {
             view.layoutSubtreeIfNeeded()
@@ -106,7 +121,6 @@ public enum WindowHarness {
         let inWindow = view.convert(view.bounds, to: nil)
         let top = w.frame.height - inWindow.maxY
         let frames = recorder.frames.mapValues { $0.offsetBy(dx: -inWindow.minX, dy: -top) }
-        w.orderOut(nil)
         return Result(contentSize: view.frame.size, fittingSize: view.fittingSize, visibleWidth: view.frame.width - scrollerWidth,
                       frames: frames, image: image, fullImage: full)
     }
@@ -158,5 +172,47 @@ public enum WindowHarness {
 
     public static func png(_ rep: NSBitmapImageRep?) -> Data? {
         rep?.representation(using: .png, properties: [:])
+    }
+}
+
+// MARK: Opt-in: a really visible popover
+
+extension WindowHarness {
+    /// The one variable that allows a test to put something on the real screen.
+    public static let visibleWindowsVariable = "WIGGLEROOM_VISIBLE_WINDOW_TESTS"
+
+    public static var visibleWindowsAllowed: Bool {
+        ProcessInfo.processInfo.environment[visibleWindowsVariable] == "1"
+    }
+
+    /// The real NSPopover, really shown (far off screen, anchored to a window with no title
+    /// bar), to check that AppKit sizes it to its content. It puts a window on the screen list,
+    /// so it only runs when WIGGLEROOM_VISIBLE_WINDOW_TESTS=1. Otherwise it does nothing and
+    /// returns nil. Never set that variable on CI.
+    public static func visiblePopover<V: View>(_ root: V, dark: Bool) -> Result? {
+        guard visibleWindowsAllowed else { return nil }
+        _ = NSApplication.shared
+        let recorder = LayoutRecorder()
+        let p = WindowFactory.makePopover(root: root.environment(\.layoutRecorder, recorder))
+        p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        p.animates = false
+        let anchorWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+        anchorWindow.isReleasedWhenClosed = false
+        anchorWindow.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        anchorWindow.orderFrontRegardless()
+        shownWindows += 1
+        let anchor = NSView(frame: NSRect(x: 190, y: 880, width: 20, height: 20))
+        anchorWindow.contentView?.addSubview(anchor)
+        p.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+        shownWindows += 1
+        var result: Result?
+        if let w = p.contentViewController?.view.window {
+            var r = settle(w, recorder: recorder, legacyScrollers: false)
+            r.contentSize = p.contentSize
+            result = r
+        }
+        p.close()
+        anchorWindow.close()
+        return result
     }
 }
