@@ -266,6 +266,10 @@ public enum AppLinks {
     public static let supportCaption = "Free and open source. Sponsoring helps keep it going."
     public static let supportButton = "Support Wiggleroom…"
     public static let help = "https://github.com/garoknows/wiggleroom"
+    public static let privacy = "https://github.com/garoknows/wiggleroom/blob/main/docs/PRIVACY.md"
+    /// Settings > Tools: the one line under the rows, as plain text and with its link.
+    public static let toolsFooter = "Wiggleroom reads only usage numbers that each tool saves on your Mac. Details"
+    public static let toolsFooterMarkdown = "Wiggleroom reads only usage numbers that each tool saves on your Mac. [Details](\(privacy))"
     /// The same words as Tracker for GitHub's Support section.
     public static let supportNote = "Wiggleroom is free and open source. If it's useful to you, you can sponsor its development."
 }

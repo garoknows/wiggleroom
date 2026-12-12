@@ -56,7 +56,7 @@ flowchart TD
    - **The popover's top row** is the menu bar's tool as it was when the popover opened, even while that tool waits for numbers.
    - **No focus ring you didn't ask for:** with "Keyboard navigation" on, macOS gives the keyboard focus to a window's first control when it opens, which put a blue ring on the top row's mark. Right after showing the popover the app takes the focus off again (`PopoverFocus`). A mark keeps the keyboard focus only when a key press put it there, so a focus macOS hands out a moment later is given back too, and so is the focus after a click with the pointer. Since Tab switches the menu bar's pick instead of moving the focus, no key press puts a ring on a tool's row any more: the checkmark shows the pick. VoiceOver's own cursor is not affected.
    - **The mark:** one squiggle, a bold line with two gentle bends, in black and white only. The same numbers (`Squiggle`) draw the app icon (white on a black rounded square), the menu bar picture (a template image, so macOS colors it for light, dark and tinted bars), the mark inside the app (in the text color) and `site/icon.svg`.
-   - **Links:** Settings has the only links (Support Wiggleroom, Releases, Help and Source Code, and "See which are coming"). Each is a fixed github.com address that opens in the browser. The app itself still has no network code.
+   - **Links:** Settings has the only links (Support Wiggleroom, Releases, Help and Source Code, and Details, which opens the privacy page). Each is a fixed github.com address that opens in the browser. The app itself still has no network code.
 8. **Alerts.** At the thresholds the user sets, at most one per level, tool and window.
 
 ## Appendix A: Placement

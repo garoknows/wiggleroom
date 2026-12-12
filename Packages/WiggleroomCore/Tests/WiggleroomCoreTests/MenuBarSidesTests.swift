@@ -400,7 +400,7 @@ import Testing
     @Test func theTwoLinksAreFixedAndCarryNoTracking() throws {
         #expect(AppLinks.sponsors == "https://github.com/sponsors/garoknows")
         #expect(AppLinks.releases == "https://github.com/garoknows/wiggleroom/releases")
-        for link in [AppLinks.sponsors, AppLinks.releases, AppLinks.help] {
+        for link in [AppLinks.sponsors, AppLinks.releases, AppLinks.help, AppLinks.privacy] {
             let parts = try #require(URLComponents(string: link))
             #expect(parts.scheme == "https")
             #expect(parts.host == "github.com")
@@ -413,5 +413,8 @@ import Testing
         #expect(AppLinks.supportCaption == "Free and open source. Sponsoring helps keep it going.")
         #expect(AppLinks.supportButton == "Support Wiggleroom…")
         #expect(AppLinks.help == "https://github.com/garoknows/wiggleroom")
+        #expect(AppLinks.privacy == "https://github.com/garoknows/wiggleroom/blob/main/docs/PRIVACY.md")
+        #expect(AppLinks.toolsFooter == "Wiggleroom reads only usage numbers that each tool saves on your Mac. Details")
+        #expect(AppLinks.toolsFooterMarkdown == "Wiggleroom reads only usage numbers that each tool saves on your Mac. [Details](\(AppLinks.privacy))")
     }
 }

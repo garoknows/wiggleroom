@@ -56,7 +56,7 @@ Wiggleroom writes nothing in Grok's or Grok Bot's folders. Disconnecting Grok de
 
 There is no network code in the app, the widget or the helper. An automated test fails the build if networking code appears in the source, and another check inspects the built app for networking functions. Wiggleroom never needs the internet.
 
-Wiggleroom never connects to the internet. The Support Wiggleroom button in Settings opens in your browser only when you click it. Settings' few other links (Releases, Help and Source Code, and "See which are coming") work the same way: each is a fixed github.com address with nothing added to it, and clicking it hands that address to your browser. Wiggleroom can't look for updates by itself for the same reason, so Settings tells you where new versions come from.
+Wiggleroom never connects to the internet. The Support Wiggleroom button in Settings opens in your browser only when you click it. Settings' few other links (Releases, Help and Source Code, and Details, which opens this page) work the same way: each is a fixed github.com address with nothing added to it, and clicking it hands that address to your browser. Wiggleroom can't look for updates by itself for the same reason, so Settings tells you where new versions come from.
 
 ## Changing your Claude Code settings
 

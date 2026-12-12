@@ -34,6 +34,9 @@ public enum ToolStatusLine {
         }
     }
 
+    /// True when a row's status line gets the green checkmark in front: plain "Connected".
+    public static func showsCheckmark(status: String) -> Bool { status == "Connected" }
+
     /// Shown for Claude Code while it is connected and nothing has arrived yet.
     public static let claudeCodeWaiting = "No numbers from Claude Code yet. They arrive with your next Claude Code reply."
 }

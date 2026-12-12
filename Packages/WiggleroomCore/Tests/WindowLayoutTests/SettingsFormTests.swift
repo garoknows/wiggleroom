@@ -255,6 +255,60 @@ import WiggleroomWindows
         }
     }
 
+    /// The green checkmark is back in front of "Connected" (Dec 12): on each connected tool's
+    /// status line, at the labels' edge, and on no other status.
+    @Test(arguments: schemes)
+    func aConnectedToolHasTheCheckmarkBeforeItsStatus(dark: Bool) throws {
+        let three = settings(PreviewStates.threeTools(), dark: dark)
+        for tool in ["Claude Code", "Codex", "Grok"] {
+            let mark = try #require(three.frames["settings: connected mark \(tool)"], "the \(tool) row has no checkmark")
+            let status = try #require(three.frames["settings: caption \(tool) 0"]), label = try #require(three.frames["settings: label \(tool)"])
+            #expect(mark == status, "the checkmark isn't part of the \(tool) status line")
+            #expect(abs(status.minX - label.minX) <= 0.5)
+        }
+        let none = settings(PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil), dark: dark)
+        #expect(!none.frames.keys.contains { $0.hasPrefix("settings: connected mark ") })
+        // Connected, but something needs a click: no checkmark on that row, the others keep theirs.
+        let moved = PreviewStates.threeTools(); moved.connectedElsewhere = true
+        let lost = PreviewStates.threeTools(); lost.codexWatching = false; lost.codexStatusText = "Connected, but not watching. Click Check Again."
+        let waiting = PreviewStates.threeTools(grok: nil)
+        for (name, model, without) in [("app moved", moved, "Claude Code"), ("codex not watched", lost, "Codex"), ("grok waiting", waiting, "Grok")] {
+            let r = settings(model, dark: dark)
+            let marked = Set(r.frames.keys.filter { $0.hasPrefix("settings: connected mark ") }.map { String($0.dropFirst("settings: connected mark ".count)) })
+            #expect(marked == Set(["Claude Code", "Codex", "Grok"]).subtracting([without]), "Settings (\(name)) marks \(marked.sorted())")
+        }
+        let source = try Self.source
+        #expect(source.contains("Image(systemName: \"checkmark.circle.fill\")") && source.contains(".foregroundStyle(.green)"))
+        #expect(source.components(separatedBy: "ToolStatusLine.showsCheckmark(status:").count == 4, "each of the three rows asks the tested rule")
+    }
+
+    /// The Tools footer is short (Dec 12): one line saying what Wiggleroom reads, with a Details
+    /// link to the privacy page, and the unsigned note only in an unsigned copy.
+    @Test(arguments: schemes, [false, true])
+    func theToolsFooterIsTwoShortLinesAtMost(dark: Bool, legacyScrollers: Bool) throws {
+        for (name, model) in Self.states() {
+            let r = settings(model, dark: dark, legacyScrollers: legacyScrollers)
+            let line = try #require(r.frames["settings: tools footer line"], "Settings (\(name)) has no Tools footer line")
+            let grok = try #require(r.frames["settings: Grok row"]), alerts = try #require(r.frames["settings: label alerts"])
+            #expect(line.height <= 18, "Settings (\(name)): the footer line is \(line.height) tall, more than one line")
+            #expect(line.minY >= grok.maxY && line.maxY <= alerts.minY)
+            let note = r.frames["settings: unsigned note"]
+            #expect((note != nil) == !model.canShareWithWidget, "Settings (\(name)): the unsigned note \(note == nil ? "is missing" : "shows in a signed copy")")
+            // From the last row to the next section: the footer's own lines and nothing more.
+            let lines = [note, line].compactMap { $0 } + r.frames.filter { $0.key.hasPrefix("settings: watcher line ") }.values
+            let text = lines.map(\.height).reduce(0, +)
+            let top = lines.map(\.minY).min() ?? 0, bottom = lines.map(\.maxY).max() ?? 0
+            #expect(bottom - top <= text + CGFloat(lines.count - 1) * 6 + 0.5, "Settings (\(name)): something else is in the Tools footer (\(bottom - top) points for \(text) of text)")
+            if let note { #expect(note.height <= 34 && note.maxY <= line.minY + 0.5, "Settings (\(name)): the unsigned note is \(note.height) tall") }
+            #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(name)): \(WindowHarness.overflows(r))")
+        }
+        let source = try Self.source
+        #expect(source.contains("Text(.init(AppLinks.toolsFooterMarkdown))"))
+        for gone in ["More tools:", "See which are coming", "newest session log", "Grok Bot keeps on this Mac", "TOOLS.md"] {
+            #expect(!source.contains(gone), "Settings still says: \(gone)")
+        }
+    }
+
     /// A menu bar pick that isn't connected: one caption line under its row, and only then.
     @Test(arguments: schemes)
     func aPickThatIsNotConnectedGetsACaptionUnderItsRow(dark: Bool) throws {

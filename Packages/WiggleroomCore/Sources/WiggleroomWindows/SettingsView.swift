@@ -75,7 +75,7 @@ extension SettingsView {
             SettingsRow("Claude Code", probe: "Claude Code",
                         captions: ToolStatusLine.lines(status: claude.status, asOf: asOf(.claudeCode),
                                                        notes: [claude.note, waiting, model.lastMessage].compactMap { $0 }),
-                        selectable: true, warning: claudeNeedsAttention) {
+                        selectable: true, warning: claudeNeedsAttention, checkmark: ToolStatusLine.showsCheckmark(status: claude.status)) {
                 if model.isConnected && !model.connectedElsewhere {
                     SettingsButton("Disconnect…", section: "tools", row: "Claude Code") { confirmDisconnect = true }
                 } else {
@@ -85,7 +85,8 @@ extension SettingsView {
                 }
             }
             .layoutProbe("settings: Claude Code row")
-            SettingsRow("Codex", probe: "Codex", captions: ToolStatusLine.lines(status: model.codexStatusText, asOf: asOf(.codex))) {
+            SettingsRow("Codex", probe: "Codex", captions: ToolStatusLine.lines(status: model.codexStatusText, asOf: asOf(.codex)),
+                        checkmark: ToolStatusLine.showsCheckmark(status: model.codexStatusText)) {
                 if model.codexConnected {
                     // The row's words say "Click Check Again" when the watcher stopped: give it that button.
                     if model.codexStatusText.contains("Check Again") {
@@ -99,7 +100,8 @@ extension SettingsView {
                 }
             }
             .layoutProbe("settings: Codex row")
-            SettingsRow("Grok", probe: "Grok", captions: ToolStatusLine.lines(status: model.grokStatusText, asOf: asOf(.grok))) {
+            SettingsRow("Grok", probe: "Grok", captions: ToolStatusLine.lines(status: model.grokStatusText, asOf: asOf(.grok)),
+                        checkmark: ToolStatusLine.showsCheckmark(status: model.grokStatusText)) {
                 if model.grokConnected {
                     if model.grokStatusText.contains("Check Again") {
                         SettingsButton("Check Again", section: "tools", row: "Grok") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
@@ -124,13 +126,8 @@ extension SettingsView {
                     Text("This copy of Wiggleroom isn't signed, so it can't share numbers with widgets. The menu bar item still works. Install the signed release to use the widget.")
                         .layoutProbe("settings: unsigned note")
                 }
-                if model.codexConnected {
-                    Text("Wiggleroom reads only the usage numbers from the end of Codex's newest session log. It changes nothing in Codex.")
-                }
-                if model.grokConnected {
-                    Text("Wiggleroom reads only your weekly percent, its reset time and the time of the reading, from one small usage file that Grok Bot keeps on this Mac. It never opens Grok Bot's other files and changes nothing in Grok. Grok Bot doesn't document this file, so a Grok Bot update can stop it working.")
-                }
-                Text(.init("More tools: Wiggleroom adds a tool when it can read the tool's limits on your Mac, without your sign-in and without the internet. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
+                // What each tool's numbers come from is on the privacy page; the link opens the browser.
+                Text(.init(AppLinks.toolsFooterMarkdown)).layoutProbe("settings: tools footer line")
             }
         }
     }
@@ -293,9 +290,13 @@ struct SettingsRow<Control: View>: View {
     let selectable: Bool
     /// True draws the first caption in orange: something is wrong and needs a click.
     let warning: Bool
+    /// True puts the green checkmark in front of the first caption ("Connected").
+    let checkmark: Bool
     let control: Control
 
-    init(_ title: String, probe: String, captions: [String] = [], selectable: Bool = false, warning: Bool = false, @ViewBuilder control: () -> Control) {
+    init(_ title: String, probe: String, captions: [String] = [], selectable: Bool = false, warning: Bool = false, checkmark: Bool = false,
+         @ViewBuilder control: () -> Control) {
+        self.checkmark = checkmark
         self.title = title
         self.probe = probe
         self.captions = captions
@@ -312,7 +313,11 @@ struct SettingsRow<Control: View>: View {
             Text(title).layoutProbe("settings: label \(probe)")
             ForEach(Array(captions.enumerated()), id: \.offset) { i, line in
                 Group {
-                    if selectable { Text(line).textSelection(.enabled) } else { Text(line) }
+                    if checkmark && i == 0 {
+                        // One Text, so the Form still draws it as the row's caption.
+                        Text("\(Text(Image(systemName: "checkmark.circle.fill")).foregroundStyle(.green)) \(line)")
+                            .layoutProbe("settings: connected mark \(probe)")
+                    } else if selectable { Text(line).textSelection(.enabled) } else { Text(line) }
                 }
                 .foregroundStyle(warning && i == 0 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 .layoutProbe(warning && i == 0 ? "settings: warning \(probe)" : nil)
