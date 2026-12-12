@@ -15,25 +15,37 @@ public struct PopoverView<Model: WindowModel>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        // The footer sits on the 8-point grid: the same 16 points above and below the divider
+        // and the "Watching" line, and below the buttons, as at the popover's sides.
+        VStack(alignment: .leading, spacing: WindowSizes.popoverMargin) {
             PopoverCards(model: model)
                 .layoutProbe("popover: card")
             Divider()
-            ForEach(model.watcherLines, id: \.text) { line in
-                Label(line.text, systemImage: line.ok ? "dot.radiowaves.left.and.right" : "exclamationmark.triangle")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help(PopoverKeys.checkAgainHelp)
+                .layoutProbe("popover: divider")
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(model.watcherLines, id: \.text) { line in
+                    Label(line.text, systemImage: line.ok ? "dot.radiowaves.left.and.right" : "exclamationmark.triangle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(PopoverKeys.checkAgainHelp)
+                }
             }
-            HStack {
+            .layoutProbe("popover: watcher lines")
+            // Two buttons of one size, side by side across the content's width, 8 points apart,
+            // on the same left and right edges as the rows.
+            HStack(spacing: 8) {
                 // Tab switches the menu bar's tool here (0.3.0), so each button has its own key.
-                Button("Settings…", action: openSettings).help(PopoverKeys.settingsHelp)
-                Spacer()
-                Button("Quit Wiggleroom") { model.quit() }.help(PopoverKeys.quitHelp)
+                Button(action: openSettings) { Text("Settings…").frame(maxWidth: .infinity) }
+                    .help(PopoverKeys.settingsHelp)
+                    .layoutProbe("popover: settings button")
+                Button(action: { model.quit() }) { Text("Quit Wiggleroom").frame(maxWidth: .infinity) }
+                    .help(PopoverKeys.quitHelp)
+                    .layoutProbe("popover: quit button")
             }
+            .layoutProbe("popover: footer buttons")
         }
-        .padding(16)
+        .padding(WindowSizes.popoverMargin)
         .frame(width: WindowSizes.popoverWidth)
         // As tall as the content, never taller: one row and no gap for a weekly-only plan.
         .fixedSize(horizontal: false, vertical: true)

@@ -157,7 +157,8 @@ struct AllToolsRows: View {
                 }
             }
             if let picker {
-                // The "As of" line lines up with the rows' text, and the small "Highest of my
+                // The "As of" line starts at the rows' left edge (the marks' column, where the
+                // footer's buttons start too), and the small "Highest of my
                 // tools" control shares its line when both fit (they do for every "As of" text
                 // Wiggleroom writes today), so picking adds no height. If they ever don't fit,
                 // the control drops to a line of its own instead of being cut off.
@@ -167,9 +168,9 @@ struct AllToolsRows: View {
                         Spacer(minLength: 0)
                         HighestOfMyToolsRow(picker: picker)
                     }
-                    .padding(.leading, PickMark.gutter)
+                    .layoutProbe("popover: as of row")
                     VStack(alignment: .leading, spacing: 10) {
-                        if let shared = plan.shared { AsOfLine(display: shared, palette: palette).padding(.leading, PickMark.gutter) }
+                        if let shared = plan.shared { AsOfLine(display: shared, palette: palette) }
                         HighestOfMyToolsRow(picker: picker)
                     }
                 }

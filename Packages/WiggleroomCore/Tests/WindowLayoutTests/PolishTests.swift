@@ -390,6 +390,105 @@ import WiggleroomWindows
         #expect(AppLinks.updateLine == "Get new versions with `brew upgrade --cask wiggleroom`, or from the Releases page.")
     }
 
+    // MARK: Layout fixes after the Phase 4 look (Dec 11, 2026)
+
+    /// Every dropdown in a Settings section has the same width, and both of their edges line
+    /// up in one column, whatever each one shows. Checked with one number and with two, with
+    /// the shortest and the longest choices.
+    @Test(arguments: schemes, [false, true])
+    func settingsDropdownsHaveOneWidthAndLineUp(dark: Bool, legacyScrollers: Bool) {
+        let none = { PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil) }
+        var states: [(String, PreviewWindowModel)] = []
+        for (l, r) in [(MenuBarChoice.highest, MenuBarChoice?.none), (.tool(.codex), nil), (.tool(.claudeCode), .tool(.codex)), (.highest, .tool(.grok)), (.tool(.grok), .highest)] {
+            for (name, model) in [("three tools", PreviewStates.threeTools()), ("nothing connected", none())] {
+                model.menuBarChoice = l
+                model.menuBarRight = r
+                states.append(("\(name), \(l.title) / \(r?.title ?? "one number")", model))
+            }
+        }
+        var widths = Set<Int>()
+        for (name, model) in states {
+            let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), dark: dark, legacyScrollers: legacyScrollers)
+            let dropdowns = r.frames.filter { $0.key.hasPrefix("settings: dropdown ") }
+            #expect(dropdowns.count == (model.menuBarRight == nil ? 2 : 3), "Settings (\(name)) has the dropdowns \(dropdowns.keys.sorted())")
+            guard let first = dropdowns.values.first else { continue }
+            for (probe, f) in dropdowns {
+                #expect(abs(f.width - first.width) <= 0.5, "Settings (\(name)): \(probe) is \(f.width) wide, another is \(first.width)")
+                #expect(abs(f.minX - first.minX) <= 0.5, "Settings (\(name)): \(probe) starts at x \(f.minX), another at \(first.minX)")
+                #expect(abs(f.maxX - first.maxX) <= 0.5, "Settings (\(name)): \(probe) ends at x \(f.maxX), another at \(first.maxX)")
+                widths.insert(Int(f.width.rounded()))
+            }
+            // Right-aligned: they end where the section's switches end.
+            if let toggle = r.frames["settings: alerts toggle"] {
+                #expect(abs(first.maxX - toggle.maxX) <= 1.5, "Settings (\(name)): the dropdowns end at x \(first.maxX), the Alerts switch at \(toggle.maxX)")
+            }
+            // The labels are in one column: every row of the section starts at the same place.
+            let rows = ["settings: menu bar count", "settings: menu bar picker", "settings: menu bar right picker"].compactMap { r.frames[$0] }
+            #expect(Set(rows.map { Int($0.minX.rounded()) }).count == 1, "Settings (\(name)): the Menu bar rows start at \(rows.map(\.minX))")
+            // The rows are as far apart as the Alerts rows.
+            if let a = r.frames["settings: alerts toggle"], let b = r.frames["settings: alerts level 75"], rows.count >= 2 {
+                let alerts = b.minY - a.maxY
+                for (upper, lower) in zip(rows, rows.dropFirst()) {
+                    #expect(abs((lower.minY - upper.maxY) - alerts) <= 0.5, "Settings (\(name)): Menu bar rows are \(lower.minY - upper.maxY) apart, Alerts rows \(alerts)")
+                }
+            } else {
+                Issue.record("Settings (\(name)) lacks the Alerts or Menu bar row probes: \(r.frames.keys.sorted())")
+            }
+            #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(name)): \(WindowHarness.overflows(r))")
+        }
+        // One width in every state too, on the 8-point grid, and wide enough for the longest choice.
+        #expect(widths.count == 1, "the dropdowns' width changes with what they show: \(widths.sorted())")
+        let longest = (MenuBarChoice.options(connected: []) + MenuBarSetup.options(side: .left, setup: MenuBarSetup(left: .highest, right: .tool(.claudeCode)), connected: Tool.allCases))
+            .map { NSAttributedString(string: $0.title, attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).size().width }.max() ?? 0
+        if let width = widths.first {
+            #expect(width % 8 == 0, "the dropdowns are \(width) points wide, off the 8-point grid")
+            #expect(CGFloat(width) >= longest + 36, "the dropdowns are \(width) wide, but the longest choice needs \(longest) plus the arrows")
+        }
+    }
+
+    /// The popover's footer: both buttons are the same size, side by side across the content's
+    /// full width with an 8-point gap, and every gap above them is the same.
+    @Test(arguments: schemes)
+    func thePopoverFooterIsEven(dark: Bool) {
+        let one = PreviewWindowModel(display: PreviewStates.bothLimits)
+        let two = PreviewStates.models()[2].1
+        let three = PreviewStates.threeTools()
+        let twoNumbers = PreviewStates.threeTools(); twoNumbers.menuBarChoice = .tool(.claudeCode); twoNumbers.menuBarRight = .tool(.grok)
+        let notWatched = PreviewStates.threeTools(); notWatched.grokWatching = false
+        let empty = PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil)
+        let margin: CGFloat = 16
+        for (name, model) in [("one tool", one), ("two tools", two), ("three tools", three), ("two numbers", twoNumbers), ("a tool not watched", notWatched), ("nothing connected", empty)] {
+            let r = popover(model, dark: dark)
+            guard let settings = r.frames["popover: settings button"], let quit = r.frames["popover: quit button"], let buttons = r.frames["popover: footer buttons"],
+                  let divider = r.frames["popover: divider"], let watching = r.frames["popover: watcher lines"], let card = r.frames["popover: card"] else {
+                Issue.record("popover (\(name)) lacks the footer probes: \(r.frames.keys.sorted())")
+                continue
+            }
+            let width = r.contentSize.width, height = r.contentSize.height
+            // The same width and height, side by side, 8 points apart.
+            #expect(abs(settings.width - quit.width) <= 0.5, "popover (\(name)): Settings is \(settings.width) wide, Quit \(quit.width)")
+            #expect(abs(settings.height - quit.height) <= 0.5 && abs(settings.minY - quit.minY) <= 0.5, "popover (\(name)): the buttons are \(settings) and \(quit)")
+            #expect(abs((quit.minX - settings.maxX) - 8) <= 0.5, "popover (\(name)): the buttons are \(quit.minX - settings.maxX) apart")
+            // Equal insets, lined up with the rows' left and right edges.
+            #expect(abs(settings.minX - margin) <= 0.5 && abs((width - quit.maxX) - margin) <= 0.5, "popover (\(name)): the buttons span x \(settings.minX)...\(quit.maxX) of \(width)")
+            #expect(abs(settings.minX - card.minX) <= 0.5 && abs(quit.maxX - card.maxX) <= 0.5, "popover (\(name)): the buttons span \(settings.minX)...\(quit.maxX), the rows \(card.minX)...\(card.maxX)")
+            // The same gap above and below the divider and the "Watching" line, on the 8-point grid.
+            let gaps = [divider.minY - card.maxY, watching.minY - divider.maxY, buttons.minY - watching.maxY]
+            #expect(gaps.allSatisfy { abs($0 - gaps[0]) <= 0.5 }, "popover (\(name)): the footer gaps are \(gaps)")
+            #expect(abs(gaps[0] - 16) <= 0.5, "popover (\(name)): the footer gaps are \(gaps[0]), not 16")
+            // The bottom margin equals the side margin.
+            #expect(abs((height - buttons.maxY) - margin) <= 0.5, "popover (\(name)): \(height - buttons.maxY) below the buttons, \(margin) beside them")
+            // The "As of" and "Highest of my tools" row is on the same edges (two or more tools).
+            if let row = r.frames["popover: as of row"] {
+                #expect(abs(row.minX - settings.minX) <= 0.5 && abs(row.maxX - quit.maxX) <= 0.5, "popover (\(name)): the As of row spans x \(row.minX)...\(row.maxX), the buttons \(settings.minX)...\(quit.maxX)")
+            } else {
+                #expect(model.toolDisplays.count < 2, "popover (\(name)) has no As of row")
+            }
+            #expect(WindowHarness.overflows(r).isEmpty, "popover (\(name)): \(WindowHarness.overflows(r))")
+            #expect(abs(height - (r.frames["popover: content"]?.height ?? 0)) <= 1)
+        }
+    }
+
     // MARK: The squiggle
 
     /// Every pixel of a picture as (red, green, blue, alpha), 0 to 255.

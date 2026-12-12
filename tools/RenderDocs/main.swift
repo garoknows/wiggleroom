@@ -200,6 +200,43 @@ if args.first == "--contact-sheets", args.count == 3 {
     exit(0)
 }
 
+// `render-docs --before-after <before folder> <after folder> <output folder>` puts each picture
+// that is in both folders next to its earlier version, a few pairs per sheet, for checking a
+// layout change by eye. Pictures whose names contain one of the optional words only.
+if args.first == "--before-after", args.count >= 4 {
+    let before = URL(fileURLWithPath: args[1], isDirectory: true), after = URL(fileURLWithPath: args[2], isDirectory: true)
+    let to = URL(fileURLWithPath: args[3], isDirectory: true)
+    let words = Array(args.dropFirst(4))
+    try? FileManager.default.createDirectory(at: to, withIntermediateDirectories: true)
+    MainActor.assumeIsolated {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: after.path)) ?? []).filter { name in
+            name.hasSuffix(".png") && FileManager.default.fileExists(atPath: before.appendingPathComponent(name).path)
+                && (words.isEmpty || words.contains { name.contains($0) })
+        }.sorted()
+        func load(_ url: URL) -> NSBitmapImageRep? { (try? Data(contentsOf: url)).flatMap { NSBitmapImageRep(data: $0) } }
+        var n = 0
+        for start in stride(from: 0, to: names.count, by: 4) {
+            var rows: [[(caption: String, image: NSBitmapImageRep, zoom: CGFloat)]] = []
+            for pairStart in stride(from: start, to: min(start + 4, names.count), by: 2) {
+                var row: [(caption: String, image: NSBitmapImageRep, zoom: CGFloat)] = []
+                for name in names[pairStart..<min(pairStart + 2, names.count)] {
+                    guard let b = load(before.appendingPathComponent(name)), let a = load(after.appendingPathComponent(name)) else { continue }
+                    let zoom = min(1, 640 / CGFloat(max(a.pixelsWide, b.pixelsWide)), 1500 / CGFloat(max(a.pixelsHigh, b.pixelsHigh)))
+                    row.append(("BEFORE " + String(name.dropLast(4)), b, zoom))
+                    row.append(("AFTER " + String(name.dropLast(4)), a, zoom))
+                }
+                rows.append(row)
+            }
+            n += 1
+            let out = sheet(rows, background: NSColor(white: 0.62, alpha: 1))
+            let name = String(format: "before-after-%02d", n)
+            try! out.representation(using: .png, properties: [:])!.write(to: to.appendingPathComponent(name + ".png"))
+            print("wrote \(name).png \(out.pixelsWide)x\(out.pixelsHigh): \(names[start..<min(start + 4, names.count)].joined(separator: ", "))")
+        }
+    }
+    exit(0)
+}
+
 /// The windows and the popover as the app opens them (WindowFactory), at their real size, drawn
 /// by AppKit. Lesson 26: each picture is checked by eye; the layout tests check the numbers.
 @MainActor func renderWindows(to dir: URL, all: Bool, popoversOnly: Bool = false, settingsToo: Bool = false) {

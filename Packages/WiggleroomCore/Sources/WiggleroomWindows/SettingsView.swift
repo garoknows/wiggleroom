@@ -134,6 +134,7 @@ public struct SettingsView<Model: WindowModel>: View {
                             }))
                         .disabled(!model.alerts.enabled)
                         .padding(.leading, 18)
+                        .layoutProbe("settings: alerts level \(level)")
                     }
                     if model.alerts.enabled && model.notificationsAllowed == false {
                         HStack(alignment: .firstTextBaseline) {
@@ -160,7 +161,7 @@ public struct SettingsView<Model: WindowModel>: View {
                             }
                             .labelsHidden()
                             .pickerStyle(.menu)
-                            .fixedSize()
+                            .settingsDropdown("show")
                         }
                         .layoutProbe("settings: menu bar count")
                         // One number: "Menu bar shows". Two numbers: a Left and a Right list,
@@ -279,7 +280,7 @@ extension SettingsView {
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .fixedSize()
+            .settingsDropdown(side.rawValue)
         }
     }
 }
@@ -350,6 +351,14 @@ struct SwitchRow: View {
 }
 
 extension View {
+    /// A dropdown in Settings: every one has the same fixed width and sits at the right end of
+    /// its row, so both edges line up in one column whatever each one shows. The probe measures
+    /// the control itself, not the room it was given.
+    func settingsDropdown(_ name: String) -> some View {
+        layoutProbe("settings: dropdown \(name)")
+            .frame(width: WindowSizes.settingsDropdownWidth, alignment: .trailing)
+    }
+
     /// Text that wraps onto more lines instead of making its row wider.
     func wrapping() -> some View {
         fixedSize(horizontal: false, vertical: true)

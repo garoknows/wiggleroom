@@ -126,4 +126,9 @@ public enum WindowSizes {
     public static let setup = CGSize(width: 620, height: 720)
     public static let settings = CGSize(width: 520, height: 640)
     public static let popoverWidth: CGFloat = 320
+    /// The popover's margin on every side, and the gap between its footer's parts.
+    public static let popoverMargin: CGFloat = 16
+    /// One width for every dropdown in Settings, so their edges line up in a column. On the
+    /// 8-point grid, and wide enough for the longest choice ("Claude Code (not connected)").
+    public static let settingsDropdownWidth: CGFloat = 216
 }
