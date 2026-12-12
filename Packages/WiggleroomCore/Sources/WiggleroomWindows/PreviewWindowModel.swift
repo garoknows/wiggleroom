@@ -18,6 +18,7 @@ public final class PreviewWindowModel: WindowModel {
     @Published public var menuBarChoice: MenuBarChoice = .default
     @Published public var menuBarRight: MenuBarChoice?
     @Published public var popoverOrder: MenuBarChoice?
+    @Published public var popoverRows: [Tool] = []
     /// How many times Check Again was asked for (the tests read it).
     public private(set) var checkAgainCount = 0
     public private(set) var quitCount = 0

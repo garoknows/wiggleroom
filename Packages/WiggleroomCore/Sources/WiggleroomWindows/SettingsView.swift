@@ -174,8 +174,8 @@ public struct SettingsView<Model: WindowModel>: View {
                     }
                     .disabled(!model.showMenuBar)
                     Text(model.showsTwoNumbers
-                         ? "The squiggle sits between the two numbers. In the menu bar's list, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
-                         : "In the menu bar's list, Tab or the arrow keys switch the tool right away.")
+                         ? "The squiggle sits between the two numbers. In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
+                         : "In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the tool right away.")
                         .font(.caption).foregroundStyle(.secondary)
                         .wrapping()
                         .layoutProbe("settings: menu bar keys note")

@@ -29,8 +29,8 @@ public enum PopoverKeys {
     static let downArrow: UInt16 = 125
     static let upArrow: UInt16 = 126
 
-    /// `characters` are the key's characters without modifiers (so Command-R is "r" on every
-    /// keyboard layout, wherever the R key sits). Nil for a key the popover leaves alone.
+    /// `characters` are the characters the key press types (so Command-R is "r" wherever the R
+    /// key sits on a Latin layout such as Dvorak). Nil for a key the popover leaves alone.
     public static func action(keyCode: UInt16, characters: String?, modifiers: NSEvent.ModifierFlags) -> PopoverKeyAction? {
         // Arrow keys always carry the "function" and "number pad" marks, and Caps Lock may be on.
         let held = modifiers.intersection([.command, .option, .control, .shift])
@@ -47,12 +47,24 @@ public enum PopoverKeys {
             break
         }
         guard held == [.command] else { return nil }
-        switch characters?.lowercased() {
+        // The letter the key types decides. On a layout without Latin letters (Russian, Greek,
+        // Hebrew) the key's place on the keyboard is used instead: where R, Q and comma sit on
+        // a standard keyboard.
+        let typed = characters?.lowercased()
+        let latin = typed.map { !$0.isEmpty && $0.allSatisfy(\.isASCII) } ?? false
+        switch latin ? typed : [43: ",", 15: "r", 12: "q"][Int(keyCode)] {
         case ",": return .settings
         case "r": return .checkAgain
         case "q": return .quit
         default: return nil
         }
+    }
+
+    /// Whether a held-down key may act again and again. Tab and the arrows may (holding Tab
+    /// runs through the choices); Settings, Check Again, Quit and Escape act once.
+    public static func repeats(_ action: PopoverKeyAction) -> Bool {
+        if case .step = action { return true }
+        return false
     }
 
     /// Does what the key asks, on the same model the popover draws from. `announce` gets the

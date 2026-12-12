@@ -39,6 +39,8 @@ final class AppModel: WindowModel {
     }
     /// The pick the popover's rows were ordered by when it last opened.
     @Published var popoverOrder: MenuBarChoice?
+    /// The rows' order at that moment, so new numbers don't move them while it is open.
+    @Published var popoverRows: [Tool] = []
 
     // Codex (0.2). Connecting is only an opt-in: nothing in Codex changes.
     @Published private(set) var codexConnected: Bool

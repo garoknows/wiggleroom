@@ -271,6 +271,8 @@ struct WaitingCard: View {
 public struct MenuBarPicker {
     /// The menu bar's pick, or its left and right picks with two numbers (0.3.0).
     public var setup: MenuBarSetup
+    /// What the marks' help tags say about the Tab key, or nil where Tab does nothing.
+    public var tabHelp: String? = nil
     /// The left pick (the only one with one number).
     public var choice: MenuBarChoice { setup.left }
     public var select: (MenuBarChoice) -> Void
@@ -302,7 +304,7 @@ public struct MenuBarPicker {
     /// The mark for one choice, ready to draw.
     @MainActor func mark(_ choice: MenuBarChoice, name: String, palette: Palette) -> PickMark {
         PickMark(side: setup.side(of: choice), two: setup.showsTwo, label: MenuBarChoice.pickLabel(choice: choice, setup: setup),
-                 name: name, palette: palette, choice: choice, focus: focus) { select(choice) }
+                 tabHelp: tabHelp, name: name, palette: palette, choice: choice, focus: focus) { select(choice) }
     }
 }
 
@@ -333,6 +335,8 @@ struct PickMark: View {
     /// True when the menu bar shows two numbers.
     let two: Bool
     let label: String
+    /// What the help tag adds about the Tab key, where Tab does something.
+    var tabHelp: String? = nil
     /// "grok" or "highest": the layout tests find the mark by it.
     let name: String
     let palette: Palette
@@ -361,7 +365,7 @@ struct PickMark: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
         // The help tag also says what Tab does (and Option-Tab, with two numbers).
-        .help("\(label). \(MenuBarChoice.tabHelp(two: two))")
+        .help(tabHelp.map { "\(label). \($0)" } ?? label)
         .layoutProbe("popover: mark \(name)\(Self.probeSuffix(side: side, two: two))")
     }
 }

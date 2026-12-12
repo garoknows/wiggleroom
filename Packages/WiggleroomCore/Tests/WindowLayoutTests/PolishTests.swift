@@ -72,6 +72,15 @@ import WiggleroomWindows
         #expect(key(31, "r", [.command]) == .checkAgain)
         #expect(key(15, "p", [.command]) == nil)
         #expect(key(15, "R", [.command, .capsLock]) == .checkAgain)
+        // From the review: on a keyboard layout without Latin letters the key's own character is
+        // not "r". The key's place on the keyboard is used then (the standard ANSI positions).
+        #expect(key(15, "\u{043A}", [.command]) == .checkAgain, "Command-R on a Russian layout")
+        #expect(key(12, "\u{0439}", [.command]) == .quit)
+        #expect(key(43, "\u{0431}", [.command]) == .settings)
+        #expect(key(14, "\u{0443}", [.command]) == nil, "another key on a Russian layout")
+        // A held-down key repeats: Tab may keep stepping, the other keys act once.
+        #expect(PopoverKeys.repeats(.step(.left, forward: true)) && PopoverKeys.repeats(.step(.right, forward: false)))
+        #expect(!PopoverKeys.repeats(.checkAgain) && !PopoverKeys.repeats(.quit) && !PopoverKeys.repeats(.settings) && !PopoverKeys.repeats(.close))
         // Keys the popover leaves alone, so macOS and the buttons still get them.
         #expect(key(tab, "\t", [.command]) == nil, "Command-Tab switches apps")
         #expect(key(tab, "\t", [.control]) == nil)
@@ -126,6 +135,9 @@ import WiggleroomWindows
             seen.append(model.menuBarChoice)
         }
         #expect(seen == [.tool(.claudeCode), .tool(.grok), .highest, .tool(.claudeCode)])
+        // The marks' help tag promises Tab only here, with two tools, not with one (from the review).
+        #expect(PopoverCards(model: model).picker.tabHelp != nil)
+        #expect(PopoverCards(model: PreviewWindowModel(display: PreviewStates.bothLimits)).picker.tabHelp == nil)
         // One connected tool: Tab is taken (so it can't put a focus ring anywhere) and does nothing.
         let one = PreviewWindowModel(display: PreviewStates.bothLimits)
         said = []
@@ -197,6 +209,17 @@ import WiggleroomWindows
         // The next time it opens, the picked row is on top.
         model.popoverWillOpen()
         #expect(marks(popover(model, dark: dark)) == ["grok (selected)", "codex", "claude-code", "highest"])
+        // From the review: new numbers don't move the rows either. Grok is unpinned, the popover
+        // opens (Codex 64%, Claude Code 41%, Grok 27%), and then Grok jumps to 91%.
+        model.pickMenuBar(.highest)
+        model.popoverWillOpen()
+        #expect(rows(popover(model, dark: dark)) == ["codex", "claude-code", "grok"])
+        var higher = PreviewStates.grokUsage
+        higher.limits[0].usedPercent = 91.2
+        model.grokDisplay = UsageFormatter.display(higher, context: PreviewStates.context)
+        #expect(rows(popover(model, dark: dark)) == ["codex", "claude-code", "grok"], "new numbers moved the rows while the popover was open")
+        model.popoverWillOpen()
+        #expect(rows(popover(model, dark: dark)) == ["grok", "codex", "claude-code"])
     }
 
     @Test func aWaitingToolPickedWhileOpenStaysWhereItWas() {
@@ -210,7 +233,10 @@ import WiggleroomWindows
     }
 
     /// The Phase 3 fix must hold: no mark gets the keyboard focus (and its ring) when the popover
-    /// opens, and switching with Tab gives none either, because the pick moves, not the focus.
+    /// opens, and changing the pick the way a Tab press does gives none either.
+    /// What this does NOT prove (from the review): that the real Tab key never reaches the
+    /// window. That is the app's key monitor returning nothing for a key it has dealt with, which
+    /// `theAppUsesTheTestedPieces` can only read in the source. The real key is a real-Mac check.
     /// Like the other focus tests, this only really runs where there is no screen.
     @Test func switchingWithTabPutsNoFocusRingOnAnyMark() {
         let model = PreviewStates.threeTools()
@@ -537,6 +563,12 @@ import WiggleroomWindows
         for piece in ["MenuBarState.make(setup: model.menuBarSetup", "MenuBarArt.twoNumbers(left: state.left, right: right)", "MenuBarArt.squiggle()",
                       "NSEvent.addLocalMonitorForEvents(matching: .keyDown)", "PopoverKeys.action(keyCode: code, characters: characters, modifiers: flags)",
                       "PopoverKeys.perform(action, on: model", "PopoverKeys.announce($0, from: window)", "popover.isShown"] {
+            #expect(bar.contains(piece), "MenuBarController no longer has: \(piece)")
+        }
+        // From the review: only keys pressed in the popover's own window are taken, a key that
+        // isn't the popover's goes on to whoever wants it, and a held-down command acts once.
+        for piece in ["window.windowNumber == windowNumber", "return handled ? nil : event", "if isRepeat, !PopoverKeys.repeats(action) { return true }",
+                      "event.characters ?? event.charactersIgnoringModifiers"] {
             #expect(bar.contains(piece), "MenuBarController no longer has: \(piece)")
         }
         let frozen = try #require(bar.range(of: "model.popoverWillOpen()"), "MenuBarController doesn't freeze the rows' order")

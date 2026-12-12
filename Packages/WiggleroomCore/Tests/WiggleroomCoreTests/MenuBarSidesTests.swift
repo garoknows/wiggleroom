@@ -78,17 +78,17 @@ import Testing
         }
     }
 
-    @Test func tabNeverChangesTheOtherSideOrTheNumberOfNumbers() {
+    @Test func tabNeverChangesTheOtherSideOrTheNumberOfNumbers() throws {
         var setup = MenuBarSetup(left: claude, right: grok)
         for _ in 0..<7 {
-            setup = MenuBarCycle.step(setup, side: .left, forward: true, offersHighest: true, connected: all)!
+            setup = try #require(MenuBarCycle.step(setup, side: .left, forward: true, offersHighest: true, connected: all))
             #expect(setup.right == grok)
             #expect(setup.left != grok, "Tab put Grok on the left while it is on the right")
         }
         // With one number, the right side stays empty whatever is pressed.
         var one = MenuBarSetup(left: claude)
         for _ in 0..<5 {
-            one = MenuBarCycle.step(one, side: .left, forward: true, offersHighest: true, connected: all)!
+            one = try #require(MenuBarCycle.step(one, side: .left, forward: true, offersHighest: true, connected: all))
             #expect(one.right == nil)
         }
     }
@@ -103,14 +103,14 @@ import Testing
         #expect(presses(3, from: MenuBarSetup(left: claude, right: highest), connected: all) == [codex, grok, claude])
     }
 
-    @Test func optionTabChangesTheRightSideAndSkipsTheLeft() {
+    @Test func optionTabChangesTheRightSideAndSkipsTheLeft() throws {
         let start = MenuBarSetup(left: claude, right: grok)
         #expect(presses(4, from: start, side: .right, connected: all) == [highest, codex, grok, highest])
         #expect(presses(3, from: start, side: .right, forward: false, connected: all) == [codex, highest, grok])
         // The left side never moves.
         var setup = start
         for _ in 0..<6 {
-            setup = MenuBarCycle.step(setup, side: .right, forward: true, offersHighest: true, connected: all)!
+            setup = try #require(MenuBarCycle.step(setup, side: .right, forward: true, offersHighest: true, connected: all))
             #expect(setup.left == claude)
             #expect(setup.right != claude)
         }
@@ -330,6 +330,11 @@ import Testing
         #expect(MenuBarChoice.tabHelp(two: false).contains("Tab"))
         #expect(!MenuBarChoice.tabHelp(two: false).contains("Option"))
         #expect(MenuBarChoice.tabHelp(two: true).contains("Option-Tab"))
+        // From the review: the tag only promises Tab where Tab does something (two or more connected tools).
+        #expect(MenuBarChoice.tabHelp(two: false, connected: [.claudeCode, .grok]) == MenuBarChoice.tabHelp(two: false))
+        #expect(MenuBarChoice.tabHelp(two: true, connected: [.claudeCode, .grok]) == MenuBarChoice.tabHelp(two: true))
+        #expect(MenuBarChoice.tabHelp(two: false, connected: [.claudeCode]) == nil)
+        #expect(MenuBarChoice.tabHelp(two: true, connected: []) == nil)
     }
 
     // MARK: The rows hold still while the popover is open
@@ -357,6 +362,28 @@ import Testing
         let later = grok.popoverPlan(tools: [tools[0], tools[1]], waiting: [.grok], orderedBy: highest, right: nil)
         #expect(later.pinnedWaiting == nil)
         #expect(later.waiting == [.grok])
+    }
+
+    /// From the review: new numbers arriving while the popover is open must not move the rows
+    /// either. Only the order they had at opening counts.
+    @Test func newNumbersDoNotMoveTheRowsWhileThePopoverIsOpen() {
+        let opened = [tool(.claudeCode, week: 41), tool(.codex, week: 64), tool(.grok, week: 27)]
+        let rows = highest.popoverPlan(tools: opened, waiting: [], orderedBy: highest, right: nil).tools.map(\.tool)
+        #expect(rows == [.codex, .claudeCode, .grok])
+        // Claude Code jumps to 70% (a reply came in, or Check Again was pressed): still the second row.
+        let later = [tool(.claudeCode, week: 70), tool(.codex, week: 64), tool(.grok, week: 27)]
+        #expect(highest.popoverPlan(tools: later, waiting: [], orderedBy: highest, right: nil, rows: rows).tools.map(\.tool) == [.codex, .claudeCode, .grok])
+        // Without the held order (the next opening) it is first.
+        #expect(highest.popoverPlan(tools: later, waiting: [], orderedBy: highest, right: nil, rows: []).tools.map(\.tool) == [.claudeCode, .codex, .grok])
+        // Grok's week resets while open (it has no percent now): it stays the third row.
+        let reset = [tool(.claudeCode, week: 41), tool(.codex, week: 64, resetPassed: true), tool(.grok, week: 27)]
+        #expect(highest.popoverPlan(tools: reset, waiting: [], orderedBy: highest, right: nil, rows: rows).tools.map(\.tool) == [.codex, .claudeCode, .grok])
+        // A tool that only got its first numbers while open comes after the rows that were there.
+        let two = [tool(.codex, week: 64), tool(.grok, week: 27)]
+        let heldTwo = highest.popoverPlan(tools: two, waiting: [.claudeCode], orderedBy: highest, right: nil).tools.map(\.tool)
+        #expect(highest.popoverPlan(tools: later, waiting: [], orderedBy: highest, right: nil, rows: heldTwo).tools.map(\.tool) == [.codex, .grok, .claudeCode])
+        // A tool that was disconnected meanwhile just leaves; the others keep their places.
+        #expect(highest.popoverPlan(tools: [later[0], later[2]], waiting: [], orderedBy: highest, right: nil, rows: rows).tools.map(\.tool) == [.claudeCode, .grok])
     }
 
     @Test func theMarksShowWheneverASideIsPinned() {

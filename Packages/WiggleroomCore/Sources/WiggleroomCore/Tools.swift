@@ -266,7 +266,8 @@ extension MenuBarChoice {
 }
 
 /// Everything the menu bar item shows, worked out in one place so it can be tested: the text
-/// next to the gauge, how full the gauge is, the tooltip, and which tool the number belongs to.
+/// next to the squiggle, the tooltip, and which tool the number belongs to. (`gaugeFraction`
+/// fed 0.2's gauge icon. The squiggle doesn't fill up, so the app no longer draws it.)
 public struct MenuBarState: Equatable, Sendable {
     /// " 64%", " \u{2013}" for a pinned tool without numbers, or "" when nothing is connected yet.
     public var title: String
@@ -286,7 +287,7 @@ public struct MenuBarState: Equatable, Sendable {
 
     /// `tools` are the tools that have numbers, `connected` every connected tool.
     /// The selection always wins (PRD section 4): a pinned tool that is waiting, has no numbers
-    /// or isn't connected shows an empty gauge and a dash. It never shows another tool's percent.
+    /// or isn't connected shows a dash. It never shows another tool's percent.
     public static func make(choice: MenuBarChoice, tools: [ToolDisplay], connected: [Tool]) -> MenuBarState {
         switch choice {
         case .highest:

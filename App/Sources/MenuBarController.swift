@@ -31,18 +31,22 @@ final class MenuBarController {
         // and Settings, Check Again, Quit and closing have keys of their own (PopoverKeys).
         // Only the plain values of the event cross into the main actor.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let code = event.keyCode, characters = event.charactersIgnoringModifiers, flags = event.modifierFlags.rawValue, window = event.windowNumber
+            // (The typed characters, so Command-R is found by its letter on layouts such as Dvorak.)
+            let code = event.keyCode, characters = event.characters ?? event.charactersIgnoringModifiers, flags = event.modifierFlags.rawValue
+            let window = event.windowNumber, isRepeat = event.isARepeat
             let handled = MainActor.assumeIsolated {
-                self?.handleKey(code: code, characters: characters, flags: NSEvent.ModifierFlags(rawValue: flags), windowNumber: window) ?? false
+                self?.handleKey(code: code, characters: characters, flags: NSEvent.ModifierFlags(rawValue: flags), windowNumber: window, isRepeat: isRepeat) ?? false
             }
             return handled ? nil : event
         }
     }
 
     /// True when the key was one of the popover's and has been dealt with.
-    private func handleKey(code: UInt16, characters: String?, flags: NSEvent.ModifierFlags, windowNumber: Int) -> Bool {
+    private func handleKey(code: UInt16, characters: String?, flags: NSEvent.ModifierFlags, windowNumber: Int, isRepeat: Bool) -> Bool {
         guard popover.isShown, let window = popover.contentViewController?.view.window, window.windowNumber == windowNumber,
               let action = PopoverKeys.action(keyCode: code, characters: characters, modifiers: flags) else { return false }
+        // A held-down Command-R or Command-Q acts once, not at the keyboard's repeat rate.
+        if isRepeat, !PopoverKeys.repeats(action) { return true }
         PopoverKeys.perform(action, on: model,
                             openSettings: { [weak self] in self?.popover.performClose(nil); self?.openSettings() },
                             close: { [weak self] in self?.popover.performClose(nil) },

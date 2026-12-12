@@ -207,6 +207,26 @@ extension MenuBarChoice {
         return plan
     }
 
+    /// The same, holding the rows where they were when the popover opened. `rows` are the
+    /// tools with numbers in the order they had then: new numbers arriving while the popover is
+    /// open don't move them. A tool that only got numbers meanwhile comes after them. An empty
+    /// list (the next opening, the renders) orders afresh.
+    public func popoverPlan(tools: [ToolDisplay], waiting: [Tool], orderedBy order: MenuBarChoice?, right: MenuBarChoice?, rows: [Tool]) -> PopoverPlan {
+        var plan = popoverPlan(tools: tools, waiting: waiting, orderedBy: order, right: right)
+        guard !rows.isEmpty else { return plan }
+        let place = { (t: ToolDisplay) in rows.firstIndex(of: t.tool) ?? Int.max }
+        // (A stable sort by hand: tools that weren't there keep their own order at the end.)
+        plan.tools = plan.tools.enumerated().sorted { a, b in
+            place(a.element) != place(b.element) ? place(a.element) < place(b.element) : a.offset < b.offset
+        }.map(\.element)
+        return plan
+    }
+
+    /// The marks' help tag about Tab, or nil where Tab does nothing (fewer than two connected tools).
+    public static func tabHelp(two: Bool, connected: [Tool]) -> String? {
+        Set(connected).count >= 2 ? tabHelp(two: two) : nil
+    }
+
     /// What VoiceOver says for a mark in the popover, with one number or two.
     public static func pickLabel(choice: MenuBarChoice, setup: MenuBarSetup) -> String {
         guard setup.showsTwo else {

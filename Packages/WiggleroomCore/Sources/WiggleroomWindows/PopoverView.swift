@@ -58,12 +58,14 @@ public struct PopoverCards<Model: WindowModel>: View {
 
     /// Picking from the popover sets the model's choice, which the menu bar item follows.
     public var picker: MenuBarPicker {
-        MenuBarPicker(setup: model.menuBarSetup, select: { choice in
+        var picker = MenuBarPicker(setup: model.menuBarSetup, select: { choice in
             model.pickMenuBar(choice)
             // A click with the pointer never leaves a focus ring behind. A pick from the
             // keyboard keeps the focus where it is, so the next key press still works.
             if PopoverFocus.isPointer(PopoverFocus.currentEvent()), !PopoverFocus.giveBack(in: anchor.window) { markFocus = nil }
         }, focus: $markFocus)
+        picker.tabHelp = MenuBarChoice.tabHelp(two: model.menuBarSetup.showsTwo, connected: model.connectedTools)
+        return picker
     }
 
     public var body: some View {

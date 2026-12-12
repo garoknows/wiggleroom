@@ -36,7 +36,8 @@ public enum PopoverFocus {
 
     /// Call right after the popover is shown: takes the keyboard focus off whatever macOS put
     /// it on, so no mark has a focus ring before a key is pressed. The control macOS chose is
-    /// remembered as the place the Tab key starts, so keyboard use is unchanged from there.
+    /// remembered as the window's starting place for the keyboard. (Since Tab switches the menu
+    /// bar's pick in the app, no key press moves the focus onto a mark there any more.)
     /// macOS may hand out the focus a moment after the popover is shown, so this looks once
     /// more on the next turn of the main queue.
     /// Does nothing when macOS gave the focus to no control (Keyboard navigation off).

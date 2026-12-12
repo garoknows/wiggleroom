@@ -31,6 +31,9 @@ public protocol WindowModel: ObservableObject {
     /// The pick the popover's rows were ordered by when it last opened, so the rows hold still
     /// while it is open. Nil (the renders and the tests) orders by the pick itself.
     var popoverOrder: MenuBarChoice? { get set }
+    /// The tools with numbers in the order their rows had when the popover last opened, so new
+    /// numbers don't move the rows while it is open either. Empty orders afresh.
+    var popoverRows: [Tool] { get set }
 
     // Codex (0.2)
     var codexConnected: Bool { get }
@@ -88,13 +91,15 @@ extension WindowModel {
 
     /// The popover's blocks, in the order they had when it opened.
     public var popoverPlan: PopoverPlan {
-        menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy: popoverOrder, right: menuBarRight)
+menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy: popoverOrder, right: menuBarRight, rows: popoverRows)
     }
 
     /// Call just before the popover is shown: the picked row goes to the top now, and the rows
     /// then hold still until the next opening.
     public func popoverWillOpen() {
         popoverOrder = menuBarChoice
+        popoverRows = []
+        popoverRows = popoverPlan.tools.map(\.tool)
     }
 
     /// A pick from the popover (a click on a row or its mark): the left number. Picking the
