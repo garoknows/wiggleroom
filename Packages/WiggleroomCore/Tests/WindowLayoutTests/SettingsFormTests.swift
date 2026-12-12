@@ -299,6 +299,11 @@ import WiggleroomWindows
             let text = lines.map(\.height).reduce(0, +)
             let top = lines.map(\.minY).min() ?? 0, bottom = lines.map(\.maxY).max() ?? 0
             #expect(bottom - top <= text + CGFloat(lines.count - 1) * 6 + 0.5, "Settings (\(name)): something else is in the Tools footer (\(bottom - top) points for \(text) of text)")
+            // Nothing follows the line: Alerts starts as soon after it as General starts after
+            // the Menu bar section's footer.
+            let keys = try #require(r.frames["settings: menu bar keys note"]), login = try #require(r.frames["settings: label open at login"])
+            #expect(abs((alerts.minY - line.maxY) - (login.minY - keys.maxY)) <= 1,
+                    "Settings (\(name)): \(alerts.minY - line.maxY) points from the Tools footer to Alerts, \(login.minY - keys.maxY) after the Menu bar footer")
             if let note { #expect(note.height <= 34 && note.maxY <= line.minY + 0.5, "Settings (\(name)): the unsigned note is \(note.height) tall") }
             #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(name)): \(WindowHarness.overflows(r))")
         }
