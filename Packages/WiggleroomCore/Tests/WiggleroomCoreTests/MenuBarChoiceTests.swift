@@ -27,9 +27,9 @@ import Testing
         #expect(MenuBarChoice.highest.tool == nil && MenuBarChoice.tool(.grok).tool == .grok)
     }
 
-    @Test func toolsThatAreNotConnectedAreGreyedAndSaySo() {
+    @Test func toolsThatAreNotConnectedAreGreyedAndKeepTheirNames() {
         let one = MenuBarChoice.options(connected: [.claudeCode])
-        #expect(one.map(\.title) == ["Highest of my tools", "Claude Code", "Codex (not connected)", "Grok (not connected)"])
+        #expect(one.map(\.title) == ["Highest of my tools", "Claude Code", "Codex", "Grok"])
         #expect(one.map(\.enabled) == [true, true, false, false])
         #expect(one.map(\.choice) == MenuBarChoice.allCases)
         let all = MenuBarChoice.options(connected: [.grok, .codex, .claudeCode])
@@ -38,8 +38,8 @@ import Testing
         // Nothing connected yet: "Highest of my tools" can still be chosen, no tool can.
         let none = MenuBarChoice.options(connected: [])
         #expect(none.map(\.enabled) == [true, false, false, false])
-        let greyed = none.dropFirst().filter { $0.title.hasSuffix(" (not connected)") }.count
-        #expect(greyed == Tool.allCases.count)
+        // The names carry no "(not connected)" (0.3.0): Settings says so under the row instead.
+        #expect(none.map(\.title) == MenuBarChoice.allCases.map(\.title))
         // One option per choice, each with its own id (the picker needs that).
         #expect(Set(all.map(\.id)).count == all.count)
     }

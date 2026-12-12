@@ -3,244 +3,36 @@ import WiggleroomCore
 import WiggleroomUI
 import SwiftUI
 
+/// The Settings window (0.3.0): a grouped Form, like System Settings. Every row has its label
+/// on the left and its control on the right, explanations are section footers or a caption
+/// under a row, and every text uses a system text style.
 public struct SettingsView<Model: WindowModel>: View {
     @ObservedObject var model: Model
     let openSetup: () -> Void
+    let maxHeight: CGFloat
     @State private var confirmDelete = false
     @State private var confirmDisconnect = false
 
-    public init(model: Model, openSetup: @escaping () -> Void) {
+    /// `maxHeight` is the tallest the window gets before it scrolls (the tests give others).
+    public init(model: Model, openSetup: @escaping () -> Void, maxHeight: CGFloat = WindowSizes.settings.height) {
         self.model = model
         self.openSetup = openSetup
-    }
-
-    var codexSymbol: String {
-        if !model.codexInstalled { return "questionmark.circle" }
-        if !model.codexConnected { return "circle" }
-        return model.codexStatusText == "Connected" ? "checkmark.circle.fill" : "clock"
-    }
-
-    var grokSymbol: String {
-        if !model.grokInstalled { return "questionmark.circle" }
-        if !model.grokConnected { return "circle" }
-        return model.grokStatusText == "Connected" ? "checkmark.circle.fill" : "clock"
+        self.maxHeight = maxHeight
     }
 
     public var body: some View {
-        // Sections laid out by Wiggleroom itself (0.1.0 used a grouped Form, whose width and
-        // margins depend on the Xcode version that built the app and on the scroll bar setting).
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SettingsSection("Tools") {
-                    ToolRow("Claude Code") {
-                        if model.isConnected && !model.connectedElsewhere {
-                            Button("Disconnect…") { confirmDisconnect = true }
-                        } else {
-                            Button(model.connectedElsewhere ? "Update Connection" : "Connect") {
-                                model.connect()
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    } status: {
-                        ConnectionStatusRow(model: model).wrapping()
-                        if let message = model.lastMessage {
-                            Text(message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                                .wrapping()
-                        }
-                    }
-                    .layoutProbe("settings: Claude Code row")
-                    Divider()
-                    ToolRow("Codex") {
-                        if model.codexConnected {
-                            // The row's words say "Click Check Again" when the watcher stopped: give it that button.
-                            if model.codexStatusText.contains("Check Again") {
-                                Button("Check Again") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
-                            }
-                            Button("Disconnect") { model.disconnectCodex() }
-                        } else if model.codexInstalled {
-                            Button("Connect") { model.connectCodex() }.buttonStyle(.borderedProminent)
-                        } else {
-                            Button("Check Again") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
-                        }
-                    } status: {
-                        Label(model.codexStatusText, systemImage: codexSymbol)
-                            .foregroundStyle(model.codexConnected && model.codexStatusText == "Connected" ? Color.green : Color.secondary)
-                            .wrapping()
-                        if model.codexConnected {
-                            Text("Wiggleroom reads only the usage numbers from the end of Codex's newest session log. It changes nothing in Codex.")
-                                .font(.caption).foregroundStyle(.secondary).wrapping()
-                        }
-                    }
-                    .layoutProbe("settings: Codex row")
-                    Divider()
-                    ToolRow("Grok") {
-                        if model.grokConnected {
-                            if model.grokStatusText.contains("Check Again") {
-                                Button("Check Again") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
-                            }
-                            Button("Disconnect") { model.disconnectGrok() }
-                        } else if model.grokInstalled {
-                            Button("Connect") { model.connectGrok() }.buttonStyle(.borderedProminent)
-                        } else {
-                            Button("Check Again") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
-                        }
-                    } status: {
-                        Label(model.grokStatusText, systemImage: grokSymbol)
-                            .foregroundStyle(model.grokConnected && model.grokStatusText == "Connected" ? Color.green : Color.secondary)
-                            .wrapping()
-                        if model.grokConnected {
-                            Text("Wiggleroom reads only your weekly percent, its reset time and the time of the reading, from one small usage file that Grok Bot keeps on this Mac. It never opens Grok Bot's other files and changes nothing in Grok. Grok Bot doesn't document this file, so a Grok Bot update can stop it working.")
-                                .font(.caption).foregroundStyle(.secondary).wrapping()
-                        }
-                    }
-                    .layoutProbe("settings: Grok row")
-                    Divider()
-                    Text(.init("More tools: Wiggleroom adds a tool when it can read the tool's limits on your Mac, without your sign-in and without the internet. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
-                        .font(.caption).foregroundStyle(.secondary).wrapping()
-                }
-
-                SettingsSection("Status") {
-                    // The same watcher lines as the popover's footer (0.2.2).
-                    ForEach(Array(model.watcherLines.enumerated()), id: \.offset) { i, line in
-                        Label(line.text, systemImage: line.ok ? "checkmark.circle" : "exclamationmark.triangle")
-                            .wrapping()
-                            .layoutProbe("settings: watcher line \(i)")
-                    }
-                    Text(model.display.map { "Claude Code: \($0.asOfText)" } ?? "No numbers from Claude Code yet. They arrive with your next Claude Code reply.")
-                        .foregroundStyle(.secondary)
-                        .wrapping()
-                    if let codex = model.toolDisplays.first(where: { $0.tool == .codex }) {
-                        Text("Codex: \(codex.display.asOfText)").foregroundStyle(.secondary).wrapping()
-                    }
-                    if let grok = model.toolDisplays.first(where: { $0.tool == .grok }) {
-                        Text("Grok: \(grok.display.asOfText)").foregroundStyle(.secondary).wrapping()
-                    }
-                    if !model.canShareWithWidget {
-                        Label("This copy of Wiggleroom isn't signed, so it can't share numbers with widgets. The menu bar item still works. Install the signed release to use the widget.", systemImage: "info.circle")
-                            .foregroundStyle(.secondary)
-                            .wrapping()
-                    }
-                }
-
-                SettingsSection("Alerts") {
-                    SwitchRow("Alert me when a tool nears a limit", isOn: $model.alerts.enabled)
-                        .layoutProbe("settings: alerts toggle")
-                    ForEach(AlertSettings.choices, id: \.self) { level in
-                        SwitchRow("When I pass \(level)%", isOn: Binding(
-                            get: { model.alerts.thresholds.contains(level) },
-                            set: { on in
-                                var t = Set(model.alerts.thresholds)
-                                if on { t.insert(level) } else { t.remove(level) }
-                                model.alerts = AlertSettings(enabled: model.alerts.enabled, thresholds: Array(t))
-                            }))
-                        .disabled(!model.alerts.enabled)
-                        .padding(.leading, 18)
-                        .layoutProbe("settings: alerts level \(level)")
-                    }
-                    if model.alerts.enabled && model.notificationsAllowed == false {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("Notifications for Wiggleroom are turned off in System Settings.").foregroundStyle(.secondary)
-                                .wrapping()
-                            Spacer(minLength: 8)
-                            Button("Open Settings") { model.openNotificationSettings() }
-                        }
-                        .layoutProbe("settings: notifications off row")
-                    }
-                    Text("For every connected tool and every limit (5-hour and weekly). At most one alert per level, per tool, per limit, and only from fresh numbers.").font(.caption).foregroundStyle(.secondary)
-                        .wrapping()
-                }
-
-                SettingsSection("Menu bar") {
-                    SwitchRow("Show in the menu bar", isOn: $model.showMenuBar)
-                    Group {
-                        HStack {
-                            Text("Show").wrapping()
-                            Spacer(minLength: 8)
-                            SettingsDropdown(label: "Show", items: [.init(title: "One number"), .init(title: "Two numbers")],
-                                             selected: model.showsTwoNumbers ? 1 : 0) { model.showsTwoNumbers = $0 == 1 }
-                                .settingsDropdown("show")
-                        }
-                        .layoutProbe("settings: menu bar count")
-                        // One number: "Menu bar shows". Two numbers: a Left and a Right list,
-                        // and the same pick can't be on both sides (0.3.0).
-                        sidePicker(model.showsTwoNumbers ? "Left" : "Menu bar shows", side: .left)
-                            .layoutProbe("settings: menu bar picker")
-                        if model.showsTwoNumbers {
-                            sidePicker("Right", side: .right)
-                                .layoutProbe("settings: menu bar right picker")
-                        }
-                    }
-                    .disabled(!model.showMenuBar)
-                    Text(model.showsTwoNumbers
-                         ? "The squiggle sits between the two numbers. In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
-                         : "In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the tool right away.")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .wrapping()
-                        .layoutProbe("settings: menu bar keys note")
-                }
-
-                SettingsSection("General") {
-                    SwitchRow("Open at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-                        .layoutProbe("settings: Open at login toggle")
-                    Button("Show How to Add the Widget…", action: openSetup)
-                }
-
-                SettingsSection("Your data") {
-                    Text("Wiggleroom keeps only the percent used, the reset times, the limit names and when they were updated, for each tool. It has no network code and never reads your Claude, Codex or Grok sign-in.")
-                        .foregroundStyle(.secondary)
-                        .wrapping()
-                    HStack {
-                        Button("Reveal Data File") { model.revealDataFile() }
-                        Spacer(minLength: 8)
-                        Button("Delete All Wiggleroom Data…", role: .destructive) { confirmDelete = true }
-                    }
-                    .layoutProbe("settings: data buttons")
-                }
-
-                SettingsSection(nil) {
-                    HStack(alignment: .center) {
-                        WiggleroomMark().frame(height: 15).layoutProbe("settings: about mark")
-                        Text("Wiggleroom \(model.version)").foregroundStyle(.secondary)
-                        Spacer(minLength: 8)
-                        Link("Help and source code", destination: URL(string: "https://github.com/garoknows/wiggleroom")!)
-                    }
-                    // Wiggleroom can't look for updates by itself (it never connects to the
-                    // internet), so it says where new versions come from. The link opens in the browser.
-                    Text(.init(AppLinks.updateLineMarkdown))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .wrapping()
-                        .layoutProbe("settings: updates line")
-                    // The one place Wiggleroom mentions support. No reminders anywhere else.
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(AppLinks.supportNote).font(.caption).foregroundStyle(.secondary)
-                            .wrapping()
-                        Spacer(minLength: 8)
-                        Link(AppLinks.supportTitle, destination: URL(string: AppLinks.sponsors)!)
-                            .layoutProbe("settings: support link")
-                    }
-                    .layoutProbe("settings: support row")
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Wiggleroom runs in the background to keep the widget up to date.").font(.caption).foregroundStyle(.secondary)
-                            .wrapping()
-                        Spacer(minLength: 8)
-                        Button("Quit Wiggleroom") { model.quit() }
-                            .keyboardShortcut("q", modifiers: .command)
-                            .help(PopoverKeys.quitHelp)
-                    }
-                    .layoutProbe("settings: Quit row")
-                    Text("An independent open-source project. Not made by or affiliated with Anthropic, OpenAI or xAI.")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .wrapping()
-                }
+        FitsUpTo(maxHeight: maxHeight) {
+            Form {
+                tools
+                alerts
+                menuBar
+                general
+                yourData
+                about
             }
-            // Measured inside the padding: the sections themselves must fit what the window shows.
-            .layoutProbe("settings: content")
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .formStyle(.grouped)
         }
-        .frame(width: WindowSizes.settings.width, height: WindowSizes.settings.height)
+        .frame(width: WindowSizes.settings.width)
         // Command-R checks every tool again, the same key as in the menu bar's list. One
         // invisible button holds the key, because two Check Again buttons can show at once.
         .background(Button("Check Again") { model.checkAgain() }
@@ -260,16 +52,159 @@ public struct SettingsView<Model: WindowModel>: View {
     }
 }
 
+// MARK: The sections
+
 extension SettingsView {
+    func asOf(_ tool: Tool) -> String? {
+        if tool == .claudeCode { return model.display?.asOfText }
+        return model.toolDisplays.first { $0.tool == tool }?.display.asOfText
+    }
+
+    /// Claude Code's settings file can't be read, or it points at a copy of Wiggleroom somewhere
+    /// else: the status line is orange, as it was before 0.3.0.
+    var claudeNeedsAttention: Bool {
+        if case .unreadable = model.connection { return true }
+        return model.connectedElsewhere
+    }
+
+    /// Each tool: its name, a status line ("Connected · As of 2:41 PM") and its button.
+    @ViewBuilder var tools: some View {
+        Section {
+            let claude = ToolStatusLine.claudeCode(model.connection, elsewhere: model.connectedElsewhere)
+            let waiting = model.isConnected && model.display == nil ? ToolStatusLine.claudeCodeWaiting : nil
+            SettingsRow("Claude Code", probe: "Claude Code",
+                        captions: ToolStatusLine.lines(status: claude.status, asOf: asOf(.claudeCode),
+                                                       notes: [claude.note, waiting, model.lastMessage].compactMap { $0 }),
+                        selectable: true, warning: claudeNeedsAttention) {
+                if model.isConnected && !model.connectedElsewhere {
+                    SettingsButton("Disconnect…", section: "tools", row: "Claude Code") { confirmDisconnect = true }
+                } else {
+                    SettingsButton(model.connectedElsewhere ? "Update Connection" : "Connect", section: "tools", row: "Claude Code", prominent: true) {
+                        model.connect()
+                    }
+                }
+            }
+            .layoutProbe("settings: Claude Code row")
+            SettingsRow("Codex", probe: "Codex", captions: ToolStatusLine.lines(status: model.codexStatusText, asOf: asOf(.codex))) {
+                if model.codexConnected {
+                    // The row's words say "Click Check Again" when the watcher stopped: give it that button.
+                    if model.codexStatusText.contains("Check Again") {
+                        SettingsButton("Check Again", section: "tools", row: "Codex") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
+                    }
+                    SettingsButton("Disconnect", section: "tools", row: "Codex") { model.disconnectCodex() }
+                } else if model.codexInstalled {
+                    SettingsButton("Connect", section: "tools", row: "Codex", prominent: true) { model.connectCodex() }
+                } else {
+                    SettingsButton("Check Again", section: "tools", row: "Codex") { model.checkCodexAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Codex check again")
+                }
+            }
+            .layoutProbe("settings: Codex row")
+            SettingsRow("Grok", probe: "Grok", captions: ToolStatusLine.lines(status: model.grokStatusText, asOf: asOf(.grok))) {
+                if model.grokConnected {
+                    if model.grokStatusText.contains("Check Again") {
+                        SettingsButton("Check Again", section: "tools", row: "Grok") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
+                    }
+                    SettingsButton("Disconnect", section: "tools", row: "Grok") { model.disconnectGrok() }
+                } else if model.grokInstalled {
+                    SettingsButton("Connect", section: "tools", row: "Grok", prominent: true) { model.connectGrok() }
+                } else {
+                    SettingsButton("Check Again", section: "tools", row: "Grok") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")
+                }
+            }
+            .layoutProbe("settings: Grok row")
+        } header: {
+            Text("Tools")
+        } footer: {
+            SettingsFooter {
+                // A watcher that isn't running, in the same words as the popover's footer (0.2.2).
+                ForEach(Array(model.watcherLines.filter { !$0.ok }.enumerated()), id: \.offset) { i, line in
+                    Label(line.text, systemImage: "exclamationmark.triangle").layoutProbe("settings: watcher line \(i)")
+                }
+                if !model.canShareWithWidget {
+                    Text("This copy of Wiggleroom isn't signed, so it can't share numbers with widgets. The menu bar item still works. Install the signed release to use the widget.")
+                        .layoutProbe("settings: unsigned note")
+                }
+                if model.codexConnected {
+                    Text("Wiggleroom reads only the usage numbers from the end of Codex's newest session log. It changes nothing in Codex.")
+                }
+                if model.grokConnected {
+                    Text("Wiggleroom reads only your weekly percent, its reset time and the time of the reading, from one small usage file that Grok Bot keeps on this Mac. It never opens Grok Bot's other files and changes nothing in Grok. Grok Bot doesn't document this file, so a Grok Bot update can stop it working.")
+                }
+                Text(.init("More tools: Wiggleroom adds a tool when it can read the tool's limits on your Mac, without your sign-in and without the internet. [See which are coming.](https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md)"))
+            }
+        }
+    }
+
+    @ViewBuilder var alerts: some View {
+        Section {
+            SettingsSwitch("Alert me when a tool nears a limit", probe: "alerts", isOn: $model.alerts.enabled)
+                .layoutProbe("settings: alerts toggle")
+            ForEach(AlertSettings.choices, id: \.self) { level in
+                SettingsSwitch("When I pass \(level)%", probe: "alerts level \(level)", isOn: Binding(
+                    get: { model.alerts.thresholds.contains(level) },
+                    set: { on in
+                        var t = Set(model.alerts.thresholds)
+                        if on { t.insert(level) } else { t.remove(level) }
+                        model.alerts = AlertSettings(enabled: model.alerts.enabled, thresholds: Array(t))
+                    }))
+                .disabled(!model.alerts.enabled)
+                .layoutProbe("settings: alerts level \(level)")
+            }
+            if model.alerts.enabled && model.notificationsAllowed == false {
+                SettingsRow("Notifications for Wiggleroom are turned off in System Settings.", probe: "notifications off") {
+                    SettingsButton("Open Settings", section: "alerts") { model.openNotificationSettings() }
+                }
+                .layoutProbe("settings: notifications off row")
+            }
+        } header: {
+            Text("Alerts")
+        } footer: {
+            SettingsFooter {
+                Text("For every connected tool and every limit (5-hour and weekly). At most one alert per level, per tool, per limit, and only from fresh numbers.")
+            }
+        }
+    }
+
+    @ViewBuilder var menuBar: some View {
+        Section {
+            SettingsSwitch("Show in the menu bar", probe: "show in the menu bar", isOn: $model.showMenuBar)
+            Group {
+                SettingsRow("Show", probe: "menu bar count") {
+                    SettingsDropdown(label: "Show", items: [.init(title: "One number"), .init(title: "Two numbers")],
+                                     selected: model.showsTwoNumbers ? 1 : 0) { model.showsTwoNumbers = $0 == 1 }
+                        .settingsDropdown("show")
+                }
+                .layoutProbe("settings: menu bar count")
+                // One number: "Menu bar shows". Two numbers: a Left and a Right list,
+                // and the same pick can't be on both sides (0.3.0).
+                sidePicker(model.showsTwoNumbers ? "Left" : "Menu bar shows", side: .left)
+                    .layoutProbe("settings: menu bar picker")
+                if model.showsTwoNumbers {
+                    sidePicker("Right", side: .right)
+                        .layoutProbe("settings: menu bar right picker")
+                }
+            }
+            .disabled(!model.showMenuBar)
+        } header: {
+            Text("Menu bar")
+        } footer: {
+            SettingsFooter {
+                Text(model.showsTwoNumbers
+                     ? "The squiggle sits between the two numbers. In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
+                     : "In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the tool right away.")
+                    .layoutProbe("settings: menu bar keys note")
+            }
+        }
+    }
+
     /// "Menu bar shows", or "Left" and "Right" with two numbers. Built from the tool list: a
-    /// tool that isn't connected is greyed and says "(not connected)", and the other side's
-    /// pick is greyed and says "(on the right)".
+    /// tool that isn't connected is greyed in the menu, and so is the other side's pick, which
+    /// says "(on the right)". A pick that isn't connected gets one caption line under the row.
     func sidePicker(_ title: String, side: MenuBarSide) -> some View {
-        HStack {
-            Text(title).wrapping()
-            Spacer(minLength: 8)
-            let options = MenuBarSetup.options(side: side, setup: model.menuBarSetup, connected: model.connectedTools)
-            let current = model.menuBarSetup.choice(side) ?? .default
+        let options = MenuBarSetup.options(side: side, setup: model.menuBarSetup, connected: model.connectedTools)
+        let current = model.menuBarSetup.choice(side) ?? .default
+        let caption = model.menuBarSetup.notConnectedCaption(side: side, connected: model.connectedTools)
+        return SettingsRow(title, probe: "menu bar \(side.rawValue)", captions: caption.map { [$0] } ?? []) {
             SettingsDropdown(label: title, items: options.map { .init(title: $0.title, enabled: $0.enabled) },
                              selected: options.firstIndex { $0.choice == current } ?? 0) { index in
                 guard options.indices.contains(index), options[index].enabled else { return }
@@ -277,6 +212,215 @@ extension SettingsView {
             }
             .settingsDropdown(side.rawValue)
         }
+    }
+
+    @ViewBuilder var general: some View {
+        Section {
+            SettingsSwitch("Open at login", probe: "open at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                .layoutProbe("settings: Open at login toggle")
+            SettingsRow("Widget", probe: "widget") {
+                SettingsButton("Show How…", section: "general", action: openSetup)
+            }
+            SettingsRow("Wiggleroom runs in the background to keep the widget up to date", probe: "quit") {
+                SettingsButton("Quit Wiggleroom", section: "general") { model.quit() }
+                    .keyboardShortcut("q", modifiers: .command)
+                    .help(PopoverKeys.quitHelp)
+            }
+            .layoutProbe("settings: Quit row")
+        } header: {
+            Text("General")
+        }
+    }
+
+    @ViewBuilder var yourData: some View {
+        Section {
+            SettingsRow("Data file", probe: "data file") {
+                SettingsButton("Reveal in Finder", section: "data") { model.revealDataFile() }
+            }
+            .layoutProbe("settings: data buttons")
+            SettingsRow("Delete all Wiggleroom data", probe: "delete data") {
+                SettingsButton("Delete…", section: "data", role: .destructive) { confirmDelete = true }
+            }
+        } header: {
+            Text("Your data")
+        } footer: {
+            SettingsFooter {
+                Text("Wiggleroom keeps only the percent used, the reset times, the limit names and when they were updated, for each tool. It has no network code and never reads your Claude, Codex or Grok sign-in.")
+            }
+        }
+    }
+
+    @ViewBuilder var about: some View {
+        Section {
+            HStack(spacing: 8) {
+                WiggleroomMark().frame(height: 16).layoutProbe("settings: about mark")
+                Text("Wiggleroom \(model.version)")
+            }
+            .layoutProbe("settings: label version")
+            // Wiggleroom can't look for updates by itself (it never connects to the internet),
+            // so it says where new versions come from. The buttons open the browser.
+            SettingsRow("Updates", probe: "updates", captions: [AppLinks.updateCommand], selectable: true) {
+                SettingsLink("Releases", section: "about", to: AppLinks.releases)
+            }
+            .layoutProbe("settings: updates line")
+            // The one place Wiggleroom mentions support. No reminders anywhere else.
+            SettingsRow("Support", probe: "support", captions: [AppLinks.supportCaption]) {
+                SettingsLink(AppLinks.supportButton, section: "about", to: AppLinks.sponsors)
+                    .layoutProbe("settings: support link")
+            }
+            .layoutProbe("settings: support row")
+            SettingsRow("Help", probe: "help") {
+                SettingsLink("Help and Source Code", section: "about", to: AppLinks.help)
+            }
+        } header: {
+            Text("About")
+        } footer: {
+            SettingsFooter {
+                Text("An independent open-source project. Not made by or affiliated with Anthropic, OpenAI or xAI.")
+                    .layoutProbe("settings: disclaimer")
+            }
+        }
+    }
+}
+
+// MARK: The parts of a row
+
+/// One row: its label on the left, with any caption lines under it, and its control on the right.
+struct SettingsRow<Control: View>: View {
+    let title: String
+    let probe: String
+    let captions: [String]
+    let selectable: Bool
+    /// True draws the first caption in orange: something is wrong and needs a click.
+    let warning: Bool
+    let control: Control
+
+    init(_ title: String, probe: String, captions: [String] = [], selectable: Bool = false, warning: Bool = false, @ViewBuilder control: () -> Control) {
+        self.title = title
+        self.probe = probe
+        self.captions = captions
+        self.selectable = selectable
+        self.warning = warning
+        self.control = control()
+    }
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) { control }
+                .frame(minHeight: WindowSizes.settingsControlHeight)
+        } label: {
+            Text(title).layoutProbe("settings: label \(probe)")
+            ForEach(Array(captions.enumerated()), id: \.offset) { i, line in
+                Group {
+                    if selectable { Text(line).textSelection(.enabled) } else { Text(line) }
+                }
+                .foregroundStyle(warning && i == 0 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .layoutProbe(warning && i == 0 ? "settings: warning \(probe)" : nil)
+                .layoutProbe("settings: caption \(probe) \(i)")
+            }
+        }
+    }
+}
+
+/// A switch row, the way a grouped Form draws one: the name on the left, the switch on the right.
+struct SettingsSwitch: View {
+    let title: String
+    let probe: String
+    @Binding var isOn: Bool
+
+    init(_ title: String, probe: String, isOn: Binding<Bool>) {
+        self.title = title
+        self.probe = probe
+        self._isOn = isOn
+    }
+
+    var body: some View {
+        // Built like every other row (label left, control right) and given a button's height,
+        // so every one-line row is equally tall. VoiceOver still reads the switch's name.
+        LabeledContent {
+            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
+                .layoutProbe("settings: switch \(probe)")
+                .frame(minHeight: WindowSizes.settingsControlHeight)
+        } label: {
+            Text(title).layoutProbe("settings: label \(probe)")
+        }
+    }
+}
+
+/// A button at the right of a row. Every one in a section has the section's one width.
+struct SettingsButton: View {
+    let title: String
+    let section: String
+    /// Which row it is in, where a section shows the same title twice (Tools).
+    let row: String?
+    let role: ButtonRole?
+    let prominent: Bool
+    let action: () -> Void
+
+    init(_ title: String, section: String, row: String? = nil, role: ButtonRole? = nil, prominent: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.section = section
+        self.row = row
+        self.role = role
+        self.prominent = prominent
+        self.action = action
+    }
+
+    var body: some View {
+        let button = Button(role: role, action: action) { Text(title).frame(maxWidth: .infinity) }
+        Group {
+            if prominent { button.buttonStyle(.borderedProminent) } else { button }
+        }
+        .settingsControl("button \(section): \(title)" + (row.map { " [\($0)]" } ?? ""), width: WindowSizes.settingsButtonWidths[section])
+    }
+}
+
+/// A button that opens a web page in the browser. SwiftUI's Link does the opening: no code
+/// in Wiggleroom fetches anything.
+struct SettingsLink: View {
+    let title: String
+    let section: String
+    let address: String
+
+    init(_ title: String, section: String, to address: String) {
+        self.title = title
+        self.section = section
+        self.address = address
+    }
+
+    var body: some View {
+        Link(destination: URL(string: address)!) { Text(title).frame(maxWidth: .infinity) }
+            .buttonStyle(.bordered)
+            .settingsControl("button \(section): \(title)", width: WindowSizes.settingsButtonWidths[section])
+    }
+}
+
+/// A section's footer: its lines one under the other, in the Form's own footer style.
+struct SettingsFooter<Content: View>: View {
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) { content }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// As tall as its content up to `maxHeight`, and no taller: past that the Form inside scrolls.
+struct FitsUpTo: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let form = subviews.first else { return .zero }
+        let ideal = form.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? ideal.width, height: min(ideal.height, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -333,106 +477,22 @@ struct SettingsDropdown: NSViewRepresentable {
     }
 }
 
-struct ConnectionStatusRow<Model: WindowModel>: View {
-    @ObservedObject var model: Model
-
-    var body: some View {
-        switch model.connection {
-        case .connected(let c):
-            if model.connectedElsewhere {
-                Label("Connected, but to a copy of Wiggleroom in another place. Click Update Connection.", systemImage: "exclamationmark.triangle")
-            } else {
-                Label(c.previous == nil ? "Connected" : "Connected. Your own status line still runs after Wiggleroom.", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            }
-        case .notConnected(let other):
-            Label(other ? "Not connected. You have your own status line; Wiggleroom will keep it working." : "Not connected", systemImage: "circle")
-        case .noSettingsFile:
-            Label("Not connected. Claude Code has no settings file yet; Wiggleroom will create one.", systemImage: "circle")
-        case .unreadable(let r):
-            Label(r.message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-        }
-    }
-}
-
-/// A titled group of rows on a rounded background, like System Settings.
-struct SettingsSection<Content: View>: View {
-    let title: String?
-    let content: Content
-
-    init(_ title: String?, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let title {
-                Text(title).font(.headline).padding(.leading, 4)
-            }
-            VStack(alignment: .leading, spacing: 10) { content }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.background.secondary))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.separator, lineWidth: 0.5))
-        }
-    }
-}
-
-/// A setting with its name on the left and a switch on the right. The name wraps if it's long.
-struct SwitchRow: View {
-    let title: String
-    @Binding var isOn: Bool
-
-    init(_ title: String, isOn: Binding<Bool>) {
-        self.title = title
-        self._isOn = isOn
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text(title).wrapping()
-            Spacer(minLength: 0)
-            Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
-        }
-    }
-}
-
 extension View {
     /// A dropdown in Settings: every one has the same fixed width and sits at the right end of
     /// its row, so both edges line up in one column whatever each one shows. The probe measures
     /// the control itself, not the room it was given.
     func settingsDropdown(_ name: String) -> some View {
-        layoutProbe("settings: dropdown \(name)")
-            .frame(width: WindowSizes.settingsDropdownWidth, alignment: .trailing)
+        settingsControl("dropdown \(name)", width: WindowSizes.settingsDropdownWidth)
+    }
+
+    /// A control at the right of a Settings row, measured as itself and held to one width.
+    func settingsControl(_ name: String, width: CGFloat?) -> some View {
+        layoutProbe("settings: \(name)")
+            .frame(width: width, alignment: .trailing)
     }
 
     /// Text that wraps onto more lines instead of making its row wider.
     func wrapping() -> some View {
         fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// One tool in the Tools section: its name, its one button on the right, its status below.
-struct ToolRow<Action: View, Status: View>: View {
-    let name: String
-    let button: Action
-    let status: Status
-
-    init(_ name: String, @ViewBuilder button: () -> Action, @ViewBuilder status: () -> Status) {
-        self.name = name
-        self.button = button()
-        self.status = status()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 12) {
-                Text(name).font(.body.weight(.semibold)).wrapping()
-                Spacer(minLength: 0)
-                button
-            }
-            status
-        }
     }
 }

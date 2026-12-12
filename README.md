@@ -64,7 +64,7 @@ Wiggleroom never connects to the internet, so it can't look for updates by itsel
 
 ### Tried the Headroom preview?
 
-For one day this app was published as an unsigned preview called Headroom. It was renamed because another Mac app already uses that name. If you installed it: open Headroom, click **Disconnect** in its Settings, quit it, and move it to the Trash. Then install Wiggleroom as above. If you skip this, Wiggleroom still handles it: Connect replaces the Headroom entry in your status line setting and keeps your own status line, and **Delete All Wiggleroom Data** also clears the preview's old folder.
+For one day this app was published as an unsigned preview called Headroom. It was renamed because another Mac app already uses that name. If you installed it: open Headroom, click **Disconnect** in its Settings, quit it, and move it to the Trash. Then install Wiggleroom as above. If you skip this, Wiggleroom still handles it: Connect replaces the Headroom entry in your status line setting and keeps your own status line, and **Delete all Wiggleroom data** in Settings also clears the preview's old folder.
 
 ## Good to know
 
@@ -87,7 +87,7 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 
 ## Uninstall
 
-1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete All Wiggleroom Data**, which also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
+1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete…** next to "Delete all Wiggleroom data", which also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
 2. Click **Quit Wiggleroom** at the bottom of Settings, then drag Wiggleroom to the Trash.
 
 If you delete the app without disconnecting, your previous status line keeps working: the setting Wiggleroom wrote runs it directly when Wiggleroom is gone. Disconnecting is still the tidy way, because it removes Wiggleroom's entry from your settings. Backups of your settings are in `~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/`.

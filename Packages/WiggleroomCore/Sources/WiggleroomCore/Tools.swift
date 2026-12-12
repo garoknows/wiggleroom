@@ -229,7 +229,7 @@ public enum MenuBarChoice: Hashable, Sendable {
 /// One line of the "Menu bar shows" list in Settings.
 public struct MenuBarOption: Equatable, Sendable, Identifiable {
     public var choice: MenuBarChoice
-    /// "Codex", or "Codex (not connected)".
+    /// "Codex", or "Claude Code (on the left)" for the other side's pick.
     public var title: String
     /// False for a tool that isn't connected: it is shown greyed and can't be picked.
     public var enabled: Bool
@@ -237,13 +237,14 @@ public struct MenuBarOption: Equatable, Sendable, Identifiable {
 }
 
 extension MenuBarChoice {
-    /// Every choice, with tools that aren't connected marked "(not connected)" and greyed.
+    /// Every choice, with tools that aren't connected greyed. Their names stay as they are:
+    /// Settings says "Grok isn't connected" under the row instead (0.3.0).
     public static func options(connected: [Tool]) -> [MenuBarOption] {
         allCases.map { choice in
             guard let tool = choice.tool, !connected.contains(tool) else {
                 return MenuBarOption(choice: choice, title: choice.title, enabled: true)
             }
-            return MenuBarOption(choice: choice, title: "\(choice.title) (not connected)", enabled: false)
+            return MenuBarOption(choice: choice, title: choice.title, enabled: false)
         }
     }
 

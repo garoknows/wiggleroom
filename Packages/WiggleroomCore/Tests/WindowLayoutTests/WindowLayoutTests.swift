@@ -55,23 +55,27 @@ import WiggleroomWindows
         for (state, model) in PreviewStates.models() {
             let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), dark: dark, legacyScrollers: legacyScrollers)
             #expect(r.contentSize.width == WindowSizes.settings.width, "Settings (\(state)) window is \(r.contentSize.width) wide")
-            #expect(r.frames["settings: content"] != nil && r.frames["settings: data buttons"] != nil, "the Settings probes never reported")
+            #expect(r.frames["settings: label Claude Code"] != nil && r.frames["settings: data buttons"] != nil && r.frames["settings: disclaimer"] != nil, "the Settings probes never reported")
             #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(state)): \(WindowHarness.overflows(r))")
         }
     }
 
-    /// 0.2.2: Settings' Status section shows the same watcher lines as the popover's footer.
-    @Test func settingsStatusShowsEveryWatcherLine() {
+    /// A watcher that isn't running is said in Settings > Tools, in the popover footer's own
+    /// words (0.2.2). The "Watching…" line is left out: each tool's row says "Connected" (0.3.0).
+    @Test func settingsShowsEveryWatcherThatIsNotRunning() {
         let model = PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: PreviewStates.bothLimits)
         model.codexConnected = true
         model.codexDisplay = PreviewStates.codex
         model.codexWatching = false
         #expect(model.watcherLines.count == 2)
         let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), dark: false)
-        for i in model.watcherLines.indices {
-            #expect(r.frames["settings: watcher line \(i)"] != nil, "watcher line \(i) (\(model.watcherLines[i].text)) isn't in Settings")
-        }
-        #expect(r.frames["settings: watcher line \(model.watcherLines.count)"] == nil)
+        #expect(model.watcherLines.map(\.ok) == [false, true])
+        #expect(r.frames["settings: watcher line 0"] != nil, "\(model.watcherLines[0].text) isn't in Settings")
+        #expect(r.frames["settings: watcher line 1"] == nil, "a watcher that is running needs no line")
+        // Everything watched: no line at all.
+        let fine = WindowHarness.window(SettingsView(model: PreviewStates.threeTools(), openSetup: {}), dark: false)
+        #expect(fine.frames["settings: watcher line 0"] == nil)
+        #expect(!fine.frames.isEmpty)
     }
 
     /// The popover is as tall as its content: one row and no gap for a weekly-only plan. With two

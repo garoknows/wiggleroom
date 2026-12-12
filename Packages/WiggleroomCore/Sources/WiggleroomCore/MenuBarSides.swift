@@ -262,6 +262,10 @@ public enum AppLinks {
     public static let updateLine = "Get new versions with `\(updateCommand)`, or from the Releases page."
     public static let updateLineMarkdown = "Get new versions with `\(updateCommand)`, or from the [Releases](\(releases)) page."
     public static let supportTitle = "Support Wiggleroom"
+    /// Settings > About: the Support row's caption and its button.
+    public static let supportCaption = "Free and open source. Sponsoring helps keep it going."
+    public static let supportButton = "Support Wiggleroom…"
+    public static let help = "https://github.com/garoknows/wiggleroom"
     /// The same words as Tracker for GitHub's Support section.
     public static let supportNote = "Wiggleroom is free and open source. If it's useful to you, you can sponsor its development."
 }

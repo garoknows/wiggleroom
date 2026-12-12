@@ -155,7 +155,7 @@ import Testing
         #expect(left.map(\.title) == ["Highest of my tools", "Claude Code", "Codex", "Grok (on the right)"])
         #expect(left.map(\.enabled) == [true, true, true, false])
         let right = MenuBarSetup.options(side: .right, setup: setup, connected: [.claudeCode, .grok])
-        #expect(right.map(\.title) == ["Highest of my tools", "Claude Code (on the left)", "Codex (not connected)", "Grok"])
+        #expect(right.map(\.title) == ["Highest of my tools", "Claude Code (on the left)", "Codex", "Grok"])
         #expect(right.map(\.enabled) == [true, false, false, true])
         #expect(right.map(\.choice) == MenuBarChoice.allCases)
         // One number: the list is the 0.3 list.
@@ -400,7 +400,7 @@ import Testing
     @Test func theTwoLinksAreFixedAndCarryNoTracking() throws {
         #expect(AppLinks.sponsors == "https://github.com/sponsors/garoknows")
         #expect(AppLinks.releases == "https://github.com/garoknows/wiggleroom/releases")
-        for link in [AppLinks.sponsors, AppLinks.releases] {
+        for link in [AppLinks.sponsors, AppLinks.releases, AppLinks.help] {
             let parts = try #require(URLComponents(string: link))
             #expect(parts.scheme == "https")
             #expect(parts.host == "github.com")
@@ -410,5 +410,8 @@ import Testing
         }
         #expect(AppLinks.updateCommand == "brew upgrade --cask wiggleroom")
         #expect(AppLinks.supportNote == "Wiggleroom is free and open source. If it's useful to you, you can sponsor its development.")
+        #expect(AppLinks.supportCaption == "Free and open source. Sponsoring helps keep it going.")
+        #expect(AppLinks.supportButton == "Support Wiggleroom…")
+        #expect(AppLinks.help == "https://github.com/garoknows/wiggleroom")
     }
 }

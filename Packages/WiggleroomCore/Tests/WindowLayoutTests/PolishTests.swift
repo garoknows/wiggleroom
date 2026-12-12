@@ -356,10 +356,12 @@ import WiggleroomWindows
             }
             #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(name)): \(WindowHarness.overflows(r))")
             // The support link is under the updates line, in the last section, and is big enough to click.
-            if let updates = r.frames["settings: updates line"], let link = r.frames["settings: support link"], let quit = r.frames["settings: Quit row"] {
+            if let updates = r.frames["settings: updates line"], let link = r.frames["settings: support link"], let mark = r.frames["settings: about mark"] {
+                #expect(updates.minY >= mark.maxY - 1, "the version row comes first")
                 #expect(link.minY >= updates.maxY - 1)
-                #expect(quit.minY >= link.maxY - 1, "the About lines come before the Quit row")
                 #expect(link.width >= 60 && link.height >= 12)
+            } else {
+                Issue.record("Settings (\(name)) lacks an About probe")
             }
         }
     }
@@ -384,8 +386,11 @@ import WiggleroomWindows
         #expect(mentions.sorted() == ["MenuBarSides.swift", "SettingsView.swift"], "support is mentioned in \(mentions.sorted())")
         // The links are opened by SwiftUI's Link, in the browser. No code fetches anything.
         let settings = try String(contentsOf: root.appendingPathComponent("Packages/WiggleroomCore/Sources/WiggleroomWindows/SettingsView.swift"), encoding: .utf8)
-        #expect(settings.contains("Link(AppLinks.supportTitle, destination: URL(string: AppLinks.sponsors)!)"))
-        #expect(settings.contains("Text(.init(AppLinks.updateLineMarkdown))"))
+        #expect(settings.contains("SettingsLink(AppLinks.supportButton, section: \"about\", to: AppLinks.sponsors)"))
+        #expect(settings.contains("SettingsLink(\"Releases\", section: \"about\", to: AppLinks.releases)"))
+        #expect(settings.contains("captions: [AppLinks.updateCommand]"))
+        #expect(settings.contains("Link(destination: URL(string: address)!)"))
+        #expect(!settings.contains("openURL"))
         #expect(AppLinks.updateLineMarkdown.contains("](\(AppLinks.releases))"))
         #expect(AppLinks.updateLine == "Get new versions with `brew upgrade --cask wiggleroom`, or from the Releases page.")
     }
@@ -418,31 +423,37 @@ import WiggleroomWindows
                 #expect(abs(f.maxX - first.maxX) <= 0.5, "Settings (\(name)): \(probe) ends at x \(f.maxX), another at \(first.maxX)")
                 widths.insert(Int(f.width.rounded()))
             }
-            // Right-aligned: they end where the section's switches end.
+            // Right-aligned: they end where the switch rows end.
             if let toggle = r.frames["settings: alerts toggle"] {
                 #expect(abs(first.maxX - toggle.maxX) <= 1.5, "Settings (\(name)): the dropdowns end at x \(first.maxX), the Alerts switch at \(toggle.maxX)")
+            } else {
+                Issue.record("Settings (\(name)) has no Alerts switch probe")
             }
             // The labels are in one column: every row of the section starts at the same place.
             let rows = ["settings: menu bar count", "settings: menu bar picker", "settings: menu bar right picker"].compactMap { r.frames[$0] }
             #expect(Set(rows.map { Int($0.minX.rounded()) }).count == 1, "Settings (\(name)): the Menu bar rows start at \(rows.map(\.minX))")
-            // The rows are as far apart as the Alerts rows.
-            if let a = r.frames["settings: alerts toggle"], let b = r.frames["settings: alerts level 75"], rows.count >= 2 {
-                let alerts = b.minY - a.maxY
-                for (upper, lower) in zip(rows, rows.dropFirst()) {
-                    #expect(abs((lower.minY - upper.maxY) - alerts) <= 0.5, "Settings (\(name)): Menu bar rows are \(lower.minY - upper.maxY) apart, Alerts rows \(alerts)")
-                }
-            } else {
-                Issue.record("Settings (\(name)) lacks the Alerts or Menu bar row probes: \(r.frames.keys.sorted())")
+            // The rows keep the same rhythm as the Alerts rows: label to label.
+            let labels = ["settings: label menu bar count", "settings: label menu bar left", "settings: label menu bar right"].compactMap { r.frames[$0] }
+            if let a = r.frames["settings: label alerts"], let b = r.frames["settings: label alerts level 75"], labels.count >= 2,
+               model.menuBarSetup.notConnectedCaption(side: .left, connected: model.connectedTools) == nil {
+                let alerts = b.minY - a.minY
+                #expect(abs((labels[1].minY - labels[0].minY) - alerts) <= 0.5, "Settings (\(name)): Menu bar labels are \(labels[1].minY - labels[0].minY) apart, Alerts labels \(alerts)")
+            } else if labels.count < 2 || r.frames["settings: label alerts"] == nil {
+                Issue.record("Settings (\(name)) lacks the Alerts or Menu bar label probes: \(r.frames.keys.sorted())")
             }
             #expect(WindowHarness.overflows(r).isEmpty, "Settings (\(name)): \(WindowHarness.overflows(r))")
         }
         // One width in every state too, on the 8-point grid, and wide enough for the longest choice.
         #expect(widths.count == 1, "the dropdowns' width changes with what they show: \(widths.sorted())")
-        let longest = (MenuBarChoice.options(connected: []) + MenuBarSetup.options(side: .left, setup: MenuBarSetup(left: .highest, right: .tool(.claudeCode)), connected: Tool.allCases))
-            .map { NSAttributedString(string: $0.title, attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).size().width }.max() ?? 0
+        // What a closed dropdown can show: a choice's own name. "(on the left)" is only in the open menu.
+        #expect(MenuBarChoice.options(connected: []).map(\.title) == MenuBarChoice.allCases.map(\.title))
+        let longest = (MenuBarChoice.allCases.map(\.title) + ["One number", "Two numbers"])
+            .map { NSAttributedString(string: $0, attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).size().width }.max() ?? 0
         if let width = widths.first {
             #expect(width % 8 == 0, "the dropdowns are \(width) points wide, off the 8-point grid")
             #expect(CGFloat(width) >= longest + 36, "the dropdowns are \(width) wide, but the longest choice needs \(longest) plus the arrows")
+            // Sized to "Highest of my tools", not wider than that needs (0.3.0).
+            #expect(CGFloat(width) <= longest + 36 + 16, "the dropdowns are \(width) wide for a longest choice of \(longest)")
         }
     }
 
@@ -697,7 +708,7 @@ import WiggleroomWindows
         #expect(support.lowerBound < license.lowerBound)
         #expect(!readme[support.upperBound..<license.lowerBound].contains("## "), "something sits between the Support section and the license")
         let privacy = try read("docs/PRIVACY.md")
-        #expect(privacy.contains("Wiggleroom never connects to the internet. The one link in Settings, Support Wiggleroom, opens in your browser only when you click it."))
+        #expect(privacy.contains("Wiggleroom never connects to the internet. The Support Wiggleroom button in Settings opens in your browser only when you click it."))
         let funding = try read(".github/FUNDING.yml")
         #expect(funding.split(separator: "\n").contains("github: garoknows"))
         let site = try read("site/index.html")

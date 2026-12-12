@@ -124,11 +124,20 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
 /// tests all use the same numbers.
 public enum WindowSizes {
     public static let setup = CGSize(width: 620, height: 720)
-    public static let settings = CGSize(width: 520, height: 640)
+    /// Settings is this wide. It is as tall as its content, up to this height, and then scrolls.
+    public static let settings = CGSize(width: 500, height: 640)
     public static let popoverWidth: CGFloat = 320
     /// The popover's margin on every side, and the gap between its footer's parts.
     public static let popoverMargin: CGFloat = 16
     /// One width for every dropdown in Settings, so their edges line up in a column. On the
-    /// 8-point grid, and wide enough for the longest choice ("Claude Code (not connected)").
-    public static let settingsDropdownWidth: CGFloat = 216
+    /// 8-point grid, and sized to the longest choice a closed dropdown shows ("Highest of my tools").
+    public static let settingsDropdownWidth: CGFloat = 168
+    /// The least room a Settings row gives its control, so a row with a switch is as tall as
+    /// one with a button or a dropdown.
+    public static let settingsControlHeight: CGFloat = 24
+    /// One width for the buttons at the right of a Settings section's rows, by section. Each is
+    /// on the 8-point grid and holds the section's longest title.
+    public static let settingsButtonWidths: [String: CGFloat] = [
+        "tools": 144, "alerts": 120, "general": 136, "data": 136, "about": 168,
+    ]
 }

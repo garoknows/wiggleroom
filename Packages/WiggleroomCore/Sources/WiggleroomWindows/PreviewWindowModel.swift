@@ -49,7 +49,8 @@ public final class PreviewWindowModel: WindowModel {
         if case .connected = connection { return true }
         return false
     }
-    public var connectedElsewhere: Bool { false }
+    /// True draws the "Update Connection" state (the app was moved).
+    public var connectedElsewhere = false
     public var cardContent: CardContent { display.map { .usage($0) } ?? .empty }
     public var toolDisplays: [ToolDisplay] {
         var out: [ToolDisplay] = []
