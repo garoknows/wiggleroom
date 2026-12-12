@@ -1,3 +1,4 @@
+import AppKit
 import WiggleroomCore
 import WiggleroomUI
 import SwiftUI
@@ -155,13 +156,9 @@ public struct SettingsView<Model: WindowModel>: View {
                         HStack {
                             Text("Show").wrapping()
                             Spacer(minLength: 8)
-                            Picker("Show", selection: Binding(get: { model.showsTwoNumbers }, set: { model.showsTwoNumbers = $0 })) {
-                                Text("One number").tag(false)
-                                Text("Two numbers").tag(true)
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .settingsDropdown("show")
+                            SettingsDropdown(label: "Show", items: [.init(title: "One number"), .init(title: "Two numbers")],
+                                             selected: model.showsTwoNumbers ? 1 : 0) { model.showsTwoNumbers = $0 == 1 }
+                                .settingsDropdown("show")
                         }
                         .layoutProbe("settings: menu bar count")
                         // One number: "Menu bar shows". Two numbers: a Left and a Right list,
@@ -271,17 +268,68 @@ extension SettingsView {
         HStack {
             Text(title).wrapping()
             Spacer(minLength: 8)
-            Picker(title, selection: Binding(
-                get: { model.menuBarSetup.choice(side) ?? .default },
-                set: { model.menuBarSetup = model.menuBarSetup.picking($0, side: side) })) {
-                ForEach(MenuBarSetup.options(side: side, setup: model.menuBarSetup, connected: model.connectedTools)) { option in
-                    Text(option.title).tag(option.choice).selectionDisabled(!option.enabled)
-                }
+            let options = MenuBarSetup.options(side: side, setup: model.menuBarSetup, connected: model.connectedTools)
+            let current = model.menuBarSetup.choice(side) ?? .default
+            SettingsDropdown(label: title, items: options.map { .init(title: $0.title, enabled: $0.enabled) },
+                             selected: options.firstIndex { $0.choice == current } ?? 0) { index in
+                guard options.indices.contains(index), options[index].enabled else { return }
+                model.menuBarSetup = model.menuBarSetup.picking(options[index].choice, side: side)
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
             .settingsDropdown(side.rawValue)
         }
+    }
+}
+
+/// A dropdown that is exactly as wide as the room it is given. SwiftUI's own menu picker only
+/// takes a width as a maximum where there is a screen (it shrinks to its text, so three of them
+/// in a column had three widths), so this is AppKit's pop-up button itself.
+struct SettingsDropdown: NSViewRepresentable {
+    struct Item: Equatable {
+        var title: String
+        /// False for a choice that is shown greyed and can't be picked.
+        var enabled = true
+    }
+
+    /// What VoiceOver calls it ("Show", "Left").
+    let label: String
+    let items: [Item]
+    let selected: Int
+    let select: (Int) -> Void
+
+    @MainActor final class Coordinator: NSObject {
+        var select: (Int) -> Void
+        init(select: @escaping (Int) -> Void) { self.select = select }
+        @objc func changed(_ sender: NSPopUpButton) { select(sender.indexOfSelectedItem) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.autoenablesItems = false   // the greyed choices stay greyed
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.changed(_:))
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.select = select
+        if button.itemTitles != items.map(\.title) {
+            button.removeAllItems()
+            button.addItems(withTitles: items.map(\.title))
+        }
+        for (index, item) in items.enumerated() { button.item(at: index)?.isEnabled = item.enabled }
+        if button.indexOfSelectedItem != selected { button.selectItem(at: selected) }
+        button.isEnabled = context.environment.isEnabled
+        button.setAccessibilityLabel(label)
+    }
+
+    /// As wide as it is told to be, and as tall as a pop-up button is.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSPopUpButton, context: Context) -> CGSize? {
+        let own = nsView.intrinsicContentSize
+        return CGSize(width: proposal.width ?? own.width, height: own.height)
     }
 }
 
