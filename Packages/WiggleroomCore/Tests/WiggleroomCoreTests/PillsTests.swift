@@ -304,6 +304,19 @@ import Testing
         for text in all {
             #expect(UIText.isTitleCase(text) && !text.lowercased().contains("this week") && !text.contains("resets") && !text.contains("As of"), "the line: \(text)")
         }
+        // From the review: a tool whose only limit isn't the weekly one keeps that limit's name,
+        // so the line still says which limit resets. The weekly one is never named.
+        let session = UsageFormatter.display(UsageSnapshot(updatedAt: now.addingTimeInterval(-60), limits: [
+            LimitWindow(id: "five_hour", usedPercent: 40, resetsAt: date(2027, 1, 14, 17, 0, tz: vegas))]), context: ctx)
+        #expect(ToolDisplay.popoverLine(tool: claude, display: session, older: false).texts == ["Current Session · Resets Today 5:00 PM", "Resets Today 5:00 PM"])
+        #expect(session.rows[0].compactResetText == "Current session · Resets today 5:00 PM" && fresh.rows[0].compactResetText == "Resets Sun 2:45 PM")
+        // A limit's own line under a row (the 5-hour limit, say), with a shorter version.
+        #expect(ToolDisplay.extraLine(session.rows[0]) == ["Current Session · Resets Today 5:00 PM", "Current Session"])
+        // The menu bar's tooltip, which VoiceOver reads too, doesn't say "This week" either.
+        let tip = MenuBarState.make(choice: .tool(claude), tools: [ToolDisplay(tool: claude, display: fresh)], connected: [claude]).tooltip
+        #expect(tip == "Wiggleroom: Claude, 41% used", "the tooltip: \(tip)")
+        let sessionTip = MenuBarState.make(choice: .tool(claude), tools: [ToolDisplay(tool: claude, display: session)], connected: [claude]).tooltip
+        #expect(sessionTip == "Wiggleroom: Claude, Current session 40% used", "the tooltip: \(sessionTip)")
         // Orange only without current numbers: an old reading whose limit hasn't reset is not a warning.
         let old = display(week: 30, read: now.addingTimeInterval(-3 * 86400), reset: now.addingTimeInterval(86400))
         #expect(!ToolDisplay.popoverLine(tool: grok, display: old, older: true).warning && !ToolDisplay.popoverLine(tool: grok, display: old, older: false).warning)

@@ -208,7 +208,7 @@ jobs:
             echo "Release $GITHUB_REF_NAME already exists; leaving it as published."
             exit 0
           fi
-          FLAGS=()
-          [ "$PRERELEASE" = "true" ] && FLAGS+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" dist/*.dmg dist/SHA256SUMS.txt "${FLAGS[@]}" \
+          # Always a pre-release, whatever the build job handed over: a release becomes the
+          # latest one by hand, after the real-Mac check.
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg dist/SHA256SUMS.txt --prerelease \
             --verify-tag --title "Wiggleroom $VERSION" --notes-file dist/notes.md

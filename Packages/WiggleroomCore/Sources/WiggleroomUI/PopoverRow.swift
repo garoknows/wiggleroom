@@ -73,6 +73,7 @@ public struct PopoverToolRow: View {
                 .foregroundStyle(line.warning ? p.amber : p.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .layoutProbe(line.warning ? "popover: warning \(raw)" : nil)
+                .layoutProbe(older && !line.warning ? "popover: older \(raw)" : nil)
                 .layoutProbe("popover: status \(raw)")
                 UsageBar(fraction: (row?.usedPercent ?? 0) / 100, color: p.fill(row?.level ?? .normal), track: p.track, height: 6)
                     .opacity(dimmed ? 0.45 : 1)

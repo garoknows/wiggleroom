@@ -131,7 +131,7 @@ import Testing
                 #expect(state.tool == pinned)
                 #expect(state.title == title)
                 #expect(abs(state.gaugeFraction - fraction) < 0.0001)
-                #expect(state.tooltip == "Wiggleroom: \(pinned.displayName), This week \(title.dropFirst()) used")
+                #expect(state.tooltip == "Wiggleroom: \(pinned.displayName), \(title.dropFirst()) used")
             }
         }
     }
@@ -141,7 +141,7 @@ import Testing
         let tools = [tool(.claudeCode, week: 41), tool(.codex, week: 64), tool(.grok, week: 27)]
         let state = MenuBarState.make(choice: .highest, tools: tools, connected: Tool.allCases)
         #expect(state.tool == .codex && state.title == " 64%" && abs(state.gaugeFraction - 0.64) < 0.0001)
-        #expect(state.tooltip == "Wiggleroom: Codex, This week 64% used")
+        #expect(state.tooltip == "Wiggleroom: Codex, 64% used")
         // A tool whose week reset (no percent) never wins while another has a number.
         let reset = MenuBarState.make(choice: .highest, tools: [tool(.codex, week: 99, resetPassed: true), tool(.grok, week: 27)], connected: [.codex, .grok])
         #expect(reset.tool == .grok && reset.title == " 27%")

@@ -192,7 +192,8 @@ struct CompactToolRow: View {
                 .opacity(tool.display.freshness == .veryStale ? 0.45 : 1)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(tool.tool.displayName): \(row.percentText). \(row.title). \(row.resetText).")
+        .accessibilityLabel(row.id == LimitKind.weekly ? "\(tool.tool.displayName): \(row.percentText). \(row.resetText)."
+                            : "\(tool.tool.displayName): \(row.percentText). \(row.title). \(row.resetText).")
     }
 }
 

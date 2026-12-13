@@ -4,7 +4,7 @@ Wiggleroom shows the usage limits of the AI coding tools you pay for. It adds a 
 
 Wiggleroom never uses your sign-in token, browser cookies, a browser session or any web address to get the numbers. That's what keeps it free of network code and safe to run. Several other usage apps get Grok's numbers by calling grok.com with your stored login. Wiggleroom doesn't.
 
-Not every source is equally solid, and this page says which is which. Claude's is a documented feature. Codex's is a log Codex writes for itself, in a visible format. Grok's is a small internal file that xAI doesn't document, so it is the one most likely to stop working after an update. When a source changes shape, Wiggleroom shows "needs an update" and your last good numbers, never a guess.
+Not every source is equally solid, and this page says which is which. Claude Code's is a documented feature. Codex's is a log Codex writes for itself, in a visible format. Grok's is a small internal file that xAI doesn't document, so it is the one most likely to stop working after an update. When a source changes shape, Wiggleroom shows "needs an update" and your last good numbers, never a guess.
 
 *Last checked: December 9, 2026.*
 

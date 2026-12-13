@@ -331,7 +331,9 @@ public struct MenuBarState: Equatable, Sendable {
     /// One tool's weekly percent (or its first limit's), or nil when it has none to show.
     private static func number(of t: ToolDisplay) -> MenuBarState? {
         guard let row = t.display.primary, let pct = row.percent else { return nil }
-        return MenuBarState(title: " \(pct)%", tooltip: "Wiggleroom: \(t.tool.displayName), \(row.title) \(row.percentText)",
+        // (The weekly limit is the expected one and isn't named: "Claude, 41% used". Another one is.)
+        let limit = row.id == LimitKind.weekly ? "" : "\(row.title) "
+        return MenuBarState(title: " \(pct)%", tooltip: "Wiggleroom: \(t.tool.displayName), \(limit)\(row.percentText)",
                             gaugeFraction: max(0, min(1, row.usedPercent / 100)), tool: t.tool)
     }
 }

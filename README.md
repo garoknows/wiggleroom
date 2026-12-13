@@ -4,7 +4,7 @@
 
 <p>
   <img src="docs/images/widget-medium-dark-all-tools-three.png" width="364" alt="Wiggleroom medium widget in dark mode, All tools: Codex 64% used this week, resets Monday 1:00 AM; Claude 41% used this week, resets Monday 1:00 AM; Grok 27% used this week, resets Sunday 7:45 PM; as of 2:39 PM">
-  <img src="docs/images/widget-small-light-normal.png" width="170" alt="Wiggleroom small widget in light mode: Claude, this week 41%, resets Mon 1:00 AM">
+  <img src="docs/images/widget-small-light-normal.png" width="170" alt="Wiggleroom small widget in light mode: Claude 41%, resets Mon 1:00 AM">
 </p>
 
 Wiggleroom is a free, open-source widget (plus an optional menu bar item) for people who use **Claude Code** on a Pro, Max or Ultra plan, **Codex** with a ChatGPT plan, **Grok** (through the Grok Bot app), or any mix of them. It shows the same numbers as each tool's own usage display.
@@ -68,7 +68,7 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 
 ## Good to know
 
-- **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Grok's arrive when the Grok Bot app updates its own usage view. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are. It turns amber after 30 minutes, and the bars dim after 6 hours.
+- **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Grok's arrive when the Grok Bot app updates its own usage view. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are. In the widgets it turns amber after 30 minutes, and the bars dim after 6 hours. In the menu bar's list an old reading stays grey; only a tool with no current numbers is orange.
 - **Reset times are always right,** because each tool reports the exact moment its limit resets. After a reset, Wiggleroom says "No new numbers since Nov 12" (the last time it heard from the tool) or "No new numbers since the reset" instead of guessing 0%, and it never shows a reset time that has already passed. Percentages round up, so Wiggleroom never shows less than you've used.
 - **Plans without a 5-hour limit** show only the weekly row.
 - **Signed in with an API key** (not a Claude or ChatGPT plan)? The tool doesn't report plan limits then, so Wiggleroom says so instead of showing 0%.

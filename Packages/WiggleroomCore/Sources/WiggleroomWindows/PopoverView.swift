@@ -12,6 +12,9 @@ public struct PopoverView<Model: WindowModel>: View {
     @ObservedObject var model: Model
     let openSettings: () -> Void
     @Environment(\.colorScheme) private var scheme
+    /// Counts clicks on the Auto checkbox, so the box is drawn again even when a click changed
+    /// nothing (Auto is already on): otherwise it could be left looking unchecked.
+    @State private var autoClicks = 0
 
     public init(model: Model, openSettings: @escaping () -> Void) {
         self.model = model
@@ -59,10 +62,11 @@ public struct PopoverView<Model: WindowModel>: View {
                     Text(UIText.autoHighest).font(.system(size: 11)).lineLimit(1).fixedSize()
                         .onTapGesture { model.toggleAuto() }
                         .accessibilityHidden(true)
-                    Toggle(isOn: Binding(get: { pills.auto }, set: { _ in model.toggleAuto() })) { EmptyView() }
+                    Toggle(isOn: Binding(get: { pills.auto }, set: { _ in model.toggleAuto(); autoClicks += 1 })) { EmptyView() }
                         .toggleStyle(.checkbox)
                         .labelsHidden()
                         .focusable(false)
+                        .id(autoClicks)
                         .accessibilityLabel(UIText.autoHighest)
                         .layoutProbe("popover: check auto" + (pills.auto ? " (on)" : ""))
                 }

@@ -336,8 +336,9 @@ import WiggleroomWindows
                 let pill = try #require(pills.first { $0.name.hasPrefix(tool) }).frame, row = try #require(r.frames["popover: row \(tool)"])
                 #expect(abs(n.midY - pct.midY) <= 2, "the popover (\(name)): \(tool)'s percent isn't on its name's line")
                 #expect(pct.maxX <= pill.minX - 7.5 && n.maxX <= pct.minX, "the popover (\(name)): \(tool)'s name, percent and checkbox overlap")
-                // 1.0.0: the title line is only the name and the percent.
-                #expect(r.frames["popover: older \(tool)"] == nil, "the popover (\(name)): \(tool) has a time on its title line")
+                // 1.0.0: the title line is only the name and the percent, so the percent's line
+                // holds nothing between them (a reading's own time is on the second line).
+                if let older = r.frames["popover: older \(tool)"] { #expect(older.minY >= n.maxY - 1, "the popover (\(name)): \(tool)'s own time is on its title line") }
                 #expect(pill.minY >= row.minY - 0.5 && pill.maxY <= row.maxY + 0.5, "the popover (\(name)): \(tool)'s pill isn't on its row")
             }
             // The footer: "As of" on the left, Auto: Highest on the right, then two equal buttons.
@@ -372,6 +373,11 @@ import WiggleroomWindows
             return n
         }
         let behind = PreviewStates.threeTools(); behind.codexDisplay = PreviewStates.codexOld
+        // (From the review: the row of the tool that is behind really is given its own time,
+        // and no other row is.)
+        let b = popover(behind)
+        #expect(b.frames["popover: older codex"] != nil && b.frames["popover: older claude-code"] == nil && b.frames["popover: older grok"] == nil, "which rows lead with their own time: \(b.frames.keys.filter { $0.contains("older") }.sorted())")
+        #expect(!popover(PreviewStates.threeTools()).frames.keys.contains { $0.hasPrefix("popover: older") })
         let veryOld = PreviewStates.threeTools(); veryOld.display = PreviewStates.codexOld; veryOld.codexDisplay = PreviewStates.codexOld; veryOld.grokDisplay = PreviewStates.grokOld
         for (what, model) in [("one tool behind", behind), ("every reading old", veryOld), ("all current", PreviewStates.threeTools())] {
             let p = popover(model)
@@ -707,7 +713,8 @@ import WiggleroomWindows
         // only 0.x versions, so 1.0.0 would have been "latest" the moment it was tagged).
         let release = try Self.source(".github/workflows/release.yml")
         #expect(release.contains("echo \"prerelease=true\" >> \"$GITHUB_OUTPUT\"") && !release.contains("prerelease=false") && !release.contains("0.*)"), "the release workflow can publish a full release straight from a tag")
-        #expect(release.contains("[ \"$PRERELEASE\" = \"true\" ] && FLAGS+=(--prerelease)"))
+        // (From the review: the publish step doesn't lean on that value arriving. It always asks for a pre-release.)
+        #expect(release.contains("gh release create \"$GITHUB_REF_NAME\" dist/*.dmg dist/SHA256SUMS.txt --prerelease \\") && !release.contains("FLAGS"))
         // 1.0.0: the small widget doesn't name the weekly limit under the tool's name.
         #expect(try Self.source("Packages/WiggleroomCore/Sources/WiggleroomUI/UsageCard.swift").contains("if row.id != LimitKind.weekly {"))
         // The support link is in Settings and nowhere else in the app.

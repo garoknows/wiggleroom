@@ -84,9 +84,12 @@ public struct LimitRow: Sendable, Equatable, Identifiable {
 
     public var isSession: Bool { id == LimitKind.session }
 
-    /// The line under a tool's name in the compact rows: "Resets Mon 1:00 AM". (Until 1.0.0 it
-    /// began with the limit's name, "This week · ".)
-    public var compactResetText: String { resetTextShort }
+    /// The line under a tool's name in the compact rows: "Resets Mon 1:00 AM". The weekly limit
+    /// is the expected one and isn't named (until 1.0.0 the line began "This week · "). Any
+    /// other limit still says which it is: "Current session · Resets today 5:00 PM".
+    public var compactResetText: String {
+        id == LimitKind.weekly ? resetTextShort : "\(title) · \(resetTextShort)"
+    }
 }
 
 /// The whole card: rows plus the "As of" line.

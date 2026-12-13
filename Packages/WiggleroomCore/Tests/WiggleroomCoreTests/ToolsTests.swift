@@ -165,10 +165,10 @@ import Testing
     @Test func noToolTagEvenWithTwoTools() {
         let both = MenuBarText.make(choice: .highest, picked: tool(.codex, week: 63.2))
         #expect(both.title == " 64%")
-        #expect(both.tooltip == "Wiggleroom: Codex, This week 64% used")
+        #expect(both.tooltip == "Wiggleroom: Codex, 64% used")
         let claude = MenuBarText.make(choice: .highest, picked: tool(.claudeCode, week: 41))
         #expect(claude.title == " 41%")
-        #expect(claude.tooltip == "Wiggleroom: Claude, This week 41% used")
+        #expect(claude.tooltip == "Wiggleroom: Claude, 41% used")
         #expect(MenuBarText.make(choice: .highest, picked: tool(.claudeCode, week: 41)).title == " 41%")
         #expect(MenuBarText.make(choice: .tool(.codex), picked: tool(.codex, week: 41)).title == " 41%")
     }

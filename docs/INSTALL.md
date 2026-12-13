@@ -16,7 +16,7 @@ Then continue below. If you skip these steps, Wiggleroom handles it anyway: **Co
 
 1. Go to [Releases](https://github.com/garoknows/wiggleroom/releases) and download the newest `Wiggleroom-<version>.dmg`.
 2. Open the file and drag **Wiggleroom** onto **Applications**.
-3. Open **Wiggleroom** from your Applications folder. (Opening it straight from the download window works too, but Wiggleroom will ask you to move it to Applications before connecting, because Claude needs a place that won't move.)
+3. Open **Wiggleroom** from your Applications folder. (Opening it straight from the download window works too, but Wiggleroom will ask you to move it to Applications before connecting, because Claude Code needs a place that won't move.)
 
 The setup window appears. It walks you through the next two steps:
 
@@ -29,7 +29,7 @@ Wiggleroom has no Dock icon. It runs quietly in the background. To get back to i
 
 ## 2. Connect to Claude Code
 
-In the setup window (or Settings), click **Connect to Claude Code**.
+In the setup window, click **Connect to Claude Code** (in Settings it is **Connect** on the Claude row).
 
 What this does: it adds Wiggleroom's small helper to the `statusLine` setting in `~/.claude/settings.json`. It changes nothing else in that file, and saves a backup first, in Wiggleroom's own private folder (`~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/`), not next to your settings, so a backup can never end up in a dotfiles repository. If you already had a status line, Wiggleroom runs it after saving the numbers, so it looks exactly the same.
 

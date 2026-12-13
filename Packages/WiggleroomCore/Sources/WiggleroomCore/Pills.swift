@@ -313,7 +313,9 @@ extension ToolDisplay {
         }
         guard row.percent != nil else { return ([UIText.noNumbersYet], true) }
         let reset = UIText.titleCased(row.resetTextShort)
-        guard older else { return ([reset], false) }
+        // A tool whose main limit isn't the weekly one says which limit it is, when there is room.
+        let named = row.id == LimitKind.weekly ? [reset] : [UIText.titleCased(row.compactResetText), reset]
+        guard older else { return (named, false) }
         var texts = ["\(UIText.asOf(display.asOfTime)) · \(reset)"]
         if let day = display.asOfDay { texts.append("\(UIText.asOf(day)) · \(reset)") }
         return (texts + [reset], false)
