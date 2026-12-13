@@ -703,6 +703,13 @@ import WiggleroomWindows
             let quiet = text.components(separatedBy: ".focusable(false)").count - 1 + text.components(separatedBy: "focusable: false").count - 1
             #expect(controls >= 1 && quiet == controls, "\(file) has \(controls) buttons and pills, \(quiet) of them kept out of the keyboard focus")
         }
+        // 1.0.0: every tagged release starts as a pre-release, whatever its number (it used to be
+        // only 0.x versions, so 1.0.0 would have been "latest" the moment it was tagged).
+        let release = try Self.source(".github/workflows/release.yml")
+        #expect(release.contains("echo \"prerelease=true\" >> \"$GITHUB_OUTPUT\"") && !release.contains("prerelease=false") && !release.contains("0.*)"), "the release workflow can publish a full release straight from a tag")
+        #expect(release.contains("[ \"$PRERELEASE\" = \"true\" ] && FLAGS+=(--prerelease)"))
+        // 1.0.0: the small widget doesn't name the weekly limit under the tool's name.
+        #expect(try Self.source("Packages/WiggleroomCore/Sources/WiggleroomUI/UsageCard.swift").contains("if row.id != LimitKind.weekly {"))
         // The support link is in Settings and nowhere else in the app.
         let popover = try Self.source("Packages/WiggleroomCore/Sources/WiggleroomWindows/PopoverView.swift")
         #expect(!popover.lowercased().contains("sponsor") && !popover.contains("AppLinks."))
