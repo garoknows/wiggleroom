@@ -11,7 +11,7 @@ public enum MenuBarArt {
     public static var font: NSFont { NSFont.menuBarFont(ofSize: 0) }
 
     /// The squiggle sits beside the number like a letter: as tall as the digits plus a little.
-    public static var squiggleHeight: CGFloat { (font.capHeight + 2.5).rounded() }
+    public static var squiggleHeight: CGFloat { ((font.capHeight + 2) * 2).rounded(.down) / 2 }
 
     /// Every picture is this tall: the font's line, well inside the menu bar (22 points at least).
     public static var height: CGFloat { max(16, (font.ascender - font.descender).rounded(.up)) }
@@ -85,18 +85,14 @@ public enum MenuBarArt {
     /// Where a number sits in its room.
     public enum NumberAlignment: Sendable { case leading, center, trailing }
 
-    /// One number: against the right end of its room, so the percent sign and the item's right
-    /// edge never move and only the digits grow toward the squiggle.
-    public static let oneNumberAlignment = NumberAlignment.trailing
-
-    /// The clear space between the squiggle and one number: about the space a menu bar title
-    /// had after its picture, so "100%" doesn't crowd the squiggle.
-    public static let oneNumberGap: CGFloat = 5
+    /// One number: against the squiggle (the UI spec of Dec 12), so a short value leaves its
+    /// space on the right instead of a gap after the squiggle.
+    public static let oneNumberAlignment = NumberAlignment.leading
 
     /// The item's size for a mode. Nothing else changes it: not the value, not a dash.
     public static func itemSize(two: Bool, style: SquiggleStyle = .chosen) -> NSSize {
         let squiggle = squiggleWidth(style: style)
-        let width = two ? slotWidth + gap + squiggle + gap + slotWidth : (squiggle + 1) + oneNumberGap + slotWidth
+        let width = two ? slotWidth + gap + squiggle + gap + slotWidth : squiggle + gap + slotWidth
         return NSSize(width: width, height: height)
     }
 
@@ -104,10 +100,10 @@ public enum MenuBarArt {
     /// - One number (`right` nil): the squiggle, then the number in its room.
     /// - Two numbers: the left number, the squiggle, the right number. Each number sits against
     ///   the squiggle, so the pair stays centered on it and the squiggle never moves.
-    /// - No number yet (`left` empty): the squiggle alone, in the middle of the same width.
+    /// - No number yet (`left` empty): the squiggle alone, where it always is, in the same width.
     public static func item(left: String, right: String?, style: SquiggleStyle = .chosen, alignment: NumberAlignment = oneNumberAlignment) -> NSImage {
         let size = itemSize(two: right != nil, style: style)
-        let squiggle = squiggleWidth(style: style), slot = slotWidth, gap = gap, oneGap = oneNumberGap
+        let squiggle = squiggleWidth(style: style), slot = slotWidth, gap = gap
         // Everything the drawing needs is worked out here: the drawing itself may run later.
         let digits = digitFont
         let leftWidth = numberWidth(left), rightWidth = right.map(numberWidth) ?? 0
@@ -128,11 +124,10 @@ public enum MenuBarArt {
                 number(left, width: leftWidth, from: 0, .trailing)
                 draw(style: style, in: NSRect(x: slot + gap, y: 0, width: squiggle, height: rect.height))
                 number(right, width: rightWidth, from: slot + gap + squiggle + gap, .leading)
-            } else if left.isEmpty {
-                draw(style: style, in: rect)
             } else {
-                draw(style: style, in: NSRect(x: 0, y: 0, width: squiggle + 1, height: rect.height))
-                number(left, width: leftWidth, from: squiggle + 1 + oneGap, alignment)
+                // One number, or none yet: the squiggle is always in the same place.
+                draw(style: style, in: NSRect(x: 0, y: 0, width: squiggle, height: rect.height))
+                if !left.isEmpty { number(left, width: leftWidth, from: squiggle + gap, alignment) }
             }
             return true
         }

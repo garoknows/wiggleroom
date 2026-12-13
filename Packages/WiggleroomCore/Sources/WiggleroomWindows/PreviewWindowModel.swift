@@ -19,6 +19,8 @@ public final class PreviewWindowModel: WindowModel {
     @Published public var menuBarRight: MenuBarChoice?
     @Published public var popoverOrder: MenuBarChoice?
     @Published public var popoverRows: [Tool] = []
+    @Published public var pillOrder: [Tool] = []
+    @Published public var popoverCursor: MenuBarChoice?
     /// How many times Check Again was asked for (the tests read it).
     public private(set) var checkAgainCount = 0
     public private(set) var quitCount = 0
@@ -129,10 +131,10 @@ public enum PreviewStates {
         return UsageFormatter.display(s, context: context)
     }
 
-    /// Invented Codex numbers last read 33 days ago: its weekly limit has reset since, so it
-    /// has no current numbers (0.3.1). Read Dec 12, weekly reset Dec 19; "now" is Jan 14.
+    /// Invented Codex numbers last read 12 days ago: its weekly limit has reset since, so it
+    /// has no current numbers (0.3.1). Read Jan 2, weekly reset Jan 9; "now" is Jan 14.
     public static var codexStale: UsageDisplay {
-        let read = now.addingTimeInterval(-33 * 86400 - 5 * 3600)
+        let read = now.addingTimeInterval(-12 * 86400 - 5 * 3600)
         return UsageFormatter.display(UsageSnapshot(updatedAt: read, limits: [
             LimitWindow(id: LimitKind.weekly, usedPercent: 64, resetsAt: read.addingTimeInterval(7 * 86400), label: "This week", windowMinutes: 10080),
         ]), context: context)

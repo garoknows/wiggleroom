@@ -107,6 +107,9 @@ public struct UsageDisplay: Sendable, Equatable {
 }
 
 public enum UsageFormatter {
+    /// How a row whose reset has passed begins. What follows says since when.
+    public static let staleLead = "No new numbers since "
+
     public static func display(_ snapshot: UsageSnapshot, context: DisplayContext) -> UsageDisplay {
         let rows = snapshot.limits.map { row($0, updatedAt: snapshot.updatedAt, context: context) }
         let time = asOf(snapshot.updatedAt, context: context)
@@ -152,7 +155,7 @@ public enum UsageFormatter {
                 // A reset time that has passed is never shown (0.3.1): it reads like something
                 // still to come. The row says since when there have been no new numbers.
                 reset = .passed(r)
-                text = "No new numbers since " + since(updatedAt, reset: r, context: context)
+                text = staleLead + since(updatedAt, reset: r, context: context)
                 short = text
             }
         } else {

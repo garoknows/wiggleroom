@@ -7,7 +7,8 @@ import SwiftUI
 
 /// The optional menu bar item (off by default): the squiggle and the weekly percent, or two
 /// percents with the squiggle between them. Clicking it opens a popover with every tool's
-/// limits, Settings… and Quit. In the popover, Tab switches the menu bar's pick (0.3.0).
+/// limits with a Menu Bar pill each, Settings… and Quit. In the popover, Tab switches the menu
+/// bar's tool, and the arrow keys with Space or Return turn a pill on or off (`PopoverKeys`).
 @MainActor
 final class MenuBarController {
     private let model: AppModel
@@ -27,8 +28,9 @@ final class MenuBarController {
         model.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateButton() } }
         }.store(in: &cancellables)
-        // Key presses while the popover is open: Tab and the arrows switch the menu bar's pick,
-        // and Settings, Check Again, Quit and closing have keys of their own (PopoverKeys).
+        // Key presses while the popover is open: Tab switches the menu bar's tool, the arrows and
+        // Space or Return work the pills, and Settings, Check Again, Quit and closing have keys
+        // of their own (PopoverKeys).
         // Only the plain values of the event cross into the main actor.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             // (The typed characters, so Command-R is found by its letter on layouts such as Dvorak.)

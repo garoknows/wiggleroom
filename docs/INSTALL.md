@@ -86,14 +86,14 @@ If Settings says "Grok Bot not found on this Mac", install or open Grok Bot once
 
 In Wiggleroom's Settings:
 
-- **Tools:** connect or disconnect Claude Code, Codex and Grok. Each row shows the tool's status and when its numbers were last read, like "Connected · As of 12:31 PM", with a green checkmark while it is connected and working. **Details** under the rows opens the [privacy page](PRIVACY.md). [Which tools are supported and which are coming](TOOLS.md).
-- **Alerts:** a notification when a tool passes 90% of a limit (and 75% if you turn it on), for every connected tool and every limit, at most once per level, per tool, per limit. For example: "Codex: 90% of your weekly limit used. Resets Monday 1:00 AM."
-- **Menu bar > Show in the menu bar:** a weekly percent next to Wiggleroom's squiggle. **Menu bar shows** picks whose: **Highest of my tools** (the default; hold the pointer over it to see which tool), **Claude Code**, **Codex** or **Grok**. A tool that isn't connected is greyed in the list; if it is the one picked, the row says so underneath ("Grok isn't connected"). Click the menu bar item for every tool's limits, with the menu bar's tool first. With more than one tool, that list is compact: each tool's weekly limit, plus any other limit at 75% or more.
-- **Pick the menu bar's tool from that list:** click a tool's row, or the round mark in front of it. The row gets a checkmark. The rows hold still while the list is open, and the picked row is on top the next time you open it. Click **Highest of my tools** at the bottom to go back to automatic. The tool you pick always wins: while it has no numbers, the menu bar shows a dash, and the tooltip says why. It never shows another tool's percent.
-- **Switch with one key:** with the list open, **Tab** or the Down arrow moves the menu bar to the next choice, and **Shift-Tab** or the Up arrow goes back. The order is Highest of my tools, Claude Code, Codex, Grok, skipping tools that aren't connected and tools with no current numbers. A click on a tool's row still picks any connected tool. Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
-- **Menu bar > Show: Two numbers:** pick a **Left** and a **Right**, and the menu bar shows both with the squiggle between them, like `28% ⌇ 61%`. The list marks the two rows with a small L and R. **Tab** changes the left number and **Option-Tab** the right one. The same tool can't be on both sides.
-- **New versions:** Wiggleroom can't look for updates by itself, because it never connects to the internet. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page. Settings > About has the same command and a Releases button.
-- **Open at login:** keeps the widget current after a restart. On by default after setup.
+- **Tools:** connect or disconnect Claude Code, Codex and Grok. Each tool is one line: its name, a short status such as "As of 12:31 PM" with a green checkmark while it is connected and has current numbers, and one button. A status in orange (such as "Since Nov 12" or "No Numbers Yet") means the tool has no current numbers; when there is more to say, a line under the list says it. **Details** under the rows opens the [privacy page](PRIVACY.md). [Which tools are supported and which are coming](TOOLS.md).
+- **Alerts > Alert At:** two pills, **75%** and **90%**. With a pill on, you get a notification when a tool passes that much of a limit, for every connected tool and every limit, at most once per level, per tool, per limit. For example: "Codex: 90% of your weekly limit used. Resets Monday 1:00 AM." With both pills off, alerts are off.
+- **Menu Bar > Show:** four pills: **Claude Code**, **Codex**, **Grok** and **Auto**. One tool's pill on: the menu bar shows that tool's weekly percent next to Wiggleroom's squiggle. Two on: two numbers, like `28% ⌇ 61%`, left to right in that order; a third pill turns off the one you turned on longest ago. **Auto** shows the highest of your tools (hold the pointer over the menu bar item to see which). With every pill off, Wiggleroom isn't in the menu bar. A tool that isn't connected has a greyed pill. Click the menu bar item for a compact list of every connected tool, always in the order Claude Code, Codex, Grok: each tool's weekly limit, plus any other limit at 75% or more.
+- **The same pills are in that list:** each tool's row has a **Menu Bar** pill, and **Auto: Highest** is at the bottom. One click turns a tool on or off in the menu bar. The tool you pick always wins: while it has no numbers, the menu bar shows a dash, and the tooltip says why. It never shows another tool's percent.
+- **Switch with one key:** with the list open, **Tab** moves the menu bar to the next choice and **Shift-Tab** goes back. The order is Auto, Claude Code, Codex, Grok, skipping tools that aren't connected and tools with no current numbers. The arrow keys move along the rows, and Space or Return turns that row's pill on or off. Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
+- **Quit:** in the list, at the bottom. While Wiggleroom isn't in the menu bar, Settings has a Quit button instead, and ⌘Q works in the Settings window.
+- **New versions:** Wiggleroom can't look for updates by itself, because it never connects to the internet. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page. Settings > About has the same command and a Releases link.
+- **Open at Login:** keeps the widget current after a restart. On by default after setup.
 - **Your data:** **Reveal in Finder** shows the data file, and **Delete…** deletes all Wiggleroom data.
 
 ## What the widget states mean
@@ -104,7 +104,7 @@ In Wiggleroom's Settings:
 | "As of" in amber | The numbers are over 30 minutes old. Usage elsewhere (claude.ai, the Claude app) isn't counted until your next Claude Code reply. |
 | "As of 9:29 PM · Codex 8:21 PM" (All tools) | One tool's numbers are older than the other's. The first time covers the up-to-date tool; the older tool's name and time follow in amber, so a tool you haven't used lately doesn't make the whole widget look out of date. |
 | Dimmed bars | The numbers are over 6 hours old. |
-| "No new numbers since Nov 12" with "Waiting" | That limit has reset since the tool last reported (here, on Nov 12), so Wiggleroom shows no percent instead of guessing. Fresh numbers come with the tool's next reply. In Settings > Tools the tool's row says the same in orange, without the green checkmark. |
+| "No new numbers since Nov 12" with "Waiting" (widget), "No New Numbers Since Nov 12" (list), "Since Nov 12" (Settings) | That limit has reset since the tool last reported (here, on Nov 12), so Wiggleroom shows no percent instead of guessing. Fresh numbers come with the tool's next reply. In the list and in Settings the words are orange, and Settings shows no green checkmark. |
 | "Connect Wiggleroom to Claude Code" | No numbers yet. Connect, then send a message in Claude Code. |
 | "Codex" with "No numbers from Codex yet" | The widget is set to Codex, but there are no Codex numbers yet. Connect Codex (step 5), then run a Codex prompt. If it is connected, the Codex row in Settings says what it is waiting for. |
 | "Grok" with "No numbers from Grok yet" | The widget is set to Grok, but there are no Grok numbers yet. Connect Grok (step 6), then open Grok Bot. If it is connected, the Grok row in Settings says what it is waiting for. |
@@ -115,7 +115,7 @@ In Wiggleroom's Settings:
 ## Uninstall
 
 1. In Wiggleroom's Settings, click **Disconnect** (your previous status line comes back), or **Delete…** next to "Delete all Wiggleroom data" (also disconnects).
-2. Click **Quit Wiggleroom** at the bottom of Settings, then drag Wiggleroom to the Trash.
+2. Quit Wiggleroom (click it in the menu bar, then **Quit**; or press ⌘Q in its Settings window), then drag Wiggleroom to the Trash.
 
 Codex and Grok need nothing undone: Wiggleroom never changed anything in them.
 

@@ -3,8 +3,12 @@ import WiggleroomCore
 
 /// What a key press in the menu bar popover does (0.3.0).
 public enum PopoverKeyAction: Equatable, Sendable {
-    /// Move one side's pick to the next choice (or the one before).
-    case step(MenuBarSide, forward: Bool)
+    /// Tab: move the one-number pick to the next choice with current numbers (or the one before).
+    case pick(forward: Bool)
+    /// The arrow keys: move the row cursor down or up.
+    case cursor(forward: Bool)
+    /// Space or Return: toggle the pill of the row the cursor is on.
+    case toggle
     case settings
     case checkAgain
     case quit
@@ -20,12 +24,15 @@ public enum PopoverKeyAction: Equatable, Sendable {
 /// other controls has a key of its own.
 @MainActor
 public enum PopoverKeys {
-    public static let settingsHelp = "Settings (\u{2318},)"
-    public static let quitHelp = "Quit Wiggleroom (\u{2318}Q)"
-    public static let checkAgainHelp = "Check Again (\u{2318}R)"
+    public static let settingsHelp = UICaptions.settingsHelp
+    public static let quitHelp = UICaptions.quitHelp
+    public static let checkAgainHelp = UICaptions.checkAgainHelp
 
     static let tab: UInt16 = 48
     static let escape: UInt16 = 53
+    static let space: UInt16 = 49
+    static let returnKey: UInt16 = 36
+    static let enter: UInt16 = 76
     static let downArrow: UInt16 = 125
     static let upArrow: UInt16 = 126
 
@@ -35,12 +42,14 @@ public enum PopoverKeys {
         // Arrow keys always carry the "function" and "number pad" marks, and Caps Lock may be on.
         let held = modifiers.intersection([.command, .option, .control, .shift])
         switch keyCode {
-        case tab where held.isSubset(of: [.shift, .option]):
-            return .step(held.contains(.option) ? .right : .left, forward: !held.contains(.shift))
-        case downArrow where held.isSubset(of: [.option]):
-            return .step(held.contains(.option) ? .right : .left, forward: true)
-        case upArrow where held.isSubset(of: [.option]):
-            return .step(held.contains(.option) ? .right : .left, forward: false)
+        case tab where held.isSubset(of: [.shift]):
+            return .pick(forward: !held.contains(.shift))
+        case downArrow where held.isEmpty:
+            return .cursor(forward: true)
+        case upArrow where held.isEmpty:
+            return .cursor(forward: false)
+        case space where held.isEmpty, returnKey where held.isEmpty, enter where held.isEmpty:
+            return .toggle
         case escape where held.isEmpty:
             return .close
         default:
@@ -63,8 +72,10 @@ public enum PopoverKeys {
     /// Whether a held-down key may act again and again. Tab and the arrows may (holding Tab
     /// runs through the choices); Settings, Check Again, Quit and Escape act once.
     public static func repeats(_ action: PopoverKeyAction) -> Bool {
-        if case .step = action { return true }
-        return false
+        switch action {
+        case .pick, .cursor: return true
+        default: return false
+        }
     }
 
     /// Does what the key asks, on the same model the popover draws from. `announce` gets the
@@ -72,8 +83,11 @@ public enum PopoverKeys {
     public static func perform<Model: WindowModel>(_ action: PopoverKeyAction, on model: Model, openSettings: () -> Void, close: () -> Void,
                                                    announce: (String) -> Void) {
         switch action {
-        case .step(let side, let forward):
-            if let said = model.stepMenuBar(side: side, forward: forward) { announce(said) }
+        case .pick(let forward):
+            if let said = model.stepPick(forward: forward) { announce(said) }
+        case .cursor(let forward): model.moveCursor(forward: forward)
+        case .toggle:
+            if let said = model.toggleCursorPill() { announce(said) }
         case .settings: openSettings()
         case .checkAgain: model.checkAgain()
         case .quit: model.quit()

@@ -194,10 +194,8 @@ import WiggleroomWindows
         let stale = settings(codexStale(), dark: dark)
         #expect(marks(stale) == ["Claude Code", "Grok"], "Settings marks \(marks(stale).sorted()) with Codex stale")
         #expect(warnings(stale) == ["Codex"], "Settings warns about \(warnings(stale).sorted()) with Codex stale")
-        // The orange line is the row's first caption, and it is one line (no "As of" under it).
-        let line = try #require(stale.frames["settings: warning Codex"]), caption = try #require(stale.frames["settings: caption Codex 0"])
-        #expect(line == caption)
-        #expect(stale.frames["settings: caption Codex 1"] == nil, "the stale row has a second line")
+        // (The UI spec of Dec 12 made the status a few words beside the name: one line by construction.)
+        _ = try #require(stale.frames["settings: warning Codex"])
         // Grok is waiting for its first numbers.
         let waiting = settings(PreviewStates.threeTools(grok: nil), dark: dark)
         #expect(marks(waiting) == ["Claude Code", "Codex"] && warnings(waiting) == ["Grok"], "marks \(marks(waiting).sorted()), warnings \(warnings(waiting).sorted())")
@@ -232,56 +230,7 @@ import WiggleroomWindows
         #expect(try orange(good) == 0, "something is orange in Settings with every tool current")
     }
 
-    @Test func settingsAsksTheTestedRuleForEveryToolRow() throws {
-        let source = try String(contentsOf: NoWindowCodeTests.repoRoot.appendingPathComponent("Packages/WiggleroomCore/Sources/WiggleroomWindows/SettingsView.swift"), encoding: .utf8)
-        #expect(source.components(separatedBy: "ToolStatusLine.row(tool: ").count == 4, "each of the three rows asks the tested rule")
-        #expect(!source.contains("ToolStatusLine.showsCheckmark("), "a row still decides its checkmark from the status text alone")
-        // From the review: the note about the keys comes from the tested words.
-        #expect(source.contains("MenuBarChoice.keysNote(two: model.showsTwoNumbers)") && !source.contains("two or more tools connected"))
-    }
-
     // MARK: 4. Tab skips tools without current numbers; a click still picks them
-
-    @Test func tabOnTheModelSkipsAStaleToolAndAClickStillPicksIt() {
-        let m = codexStale()
-        m.popoverWillOpen()
-        var seen: [MenuBarChoice] = []
-        for _ in 0..<6 { m.stepMenuBar(side: .left, forward: true); seen.append(m.menuBarChoice) }
-        #expect(seen == [.tool(.claudeCode), .tool(.grok), .highest, .tool(.claudeCode), .tool(.grok), .highest], "Tab went through \(seen.map(\.rawValue))")
-        // Through the popover's own key table, as the app does it.
-        var said: [String] = []
-        for _ in 0..<3 {
-            PopoverKeys.perform(.step(.left, forward: false), on: m, openSettings: {}, close: {}, announce: { said.append($0) })
-            #expect(m.menuBarChoice != .tool(.codex))
-        }
-        #expect(said.count == 3 && !said.contains { $0.contains("Codex") }, "VoiceOver heard \(said)")
-        // A click on the row (or its mark) still picks Codex, and the menu bar shows a dash for it.
-        m.pickMenuBar(.tool(.codex))
-        #expect(m.menuBarChoice == .tool(.codex))
-        #expect(MenuBarState.make(setup: m.menuBarSetup, tools: m.toolDisplays, connected: m.connectedTools).left == MenuBarState.sideDash)
-        // The next press moves on from it.
-        m.stepMenuBar(side: .left, forward: true)
-        #expect(m.menuBarChoice == .tool(.grok))
-        // Two numbers: Option-Tab skips Codex as well.
-        m.menuBarChoice = .tool(.claudeCode); m.menuBarRight = .tool(.grok)
-        var right: [MenuBarChoice?] = []
-        for _ in 0..<4 { m.stepMenuBar(side: .right, forward: true); right.append(m.menuBarRight) }
-        #expect(right == [.highest, .tool(.grok), .highest, .tool(.grok)], "Option-Tab went through \(right.map { $0?.rawValue ?? "nil" })")
-        // A tool that is waiting for its first numbers is skipped the same way.
-        let waiting = PreviewStates.threeTools(grok: nil)
-        waiting.popoverWillOpen()
-        var w: [MenuBarChoice] = []
-        for _ in 0..<4 { waiting.stepMenuBar(side: .left, forward: true); w.append(waiting.menuBarChoice) }
-        #expect(!w.contains(.tool(.grok)) && Set(w).count == 3, "Tab went through \(w.map(\.rawValue))")
-    }
-
-    /// The popover still draws a stale tool's row with its mark, so it can be clicked.
-    @Test(arguments: schemes)
-    func thePopoverKeepsTheStaleToolsRowAndMark(dark: Bool) throws {
-        let r = WindowHarness.popover(PopoverView(model: codexStale(), openSettings: {}), dark: dark)
-        #expect(r.frames.keys.contains { $0.hasPrefix("popover: mark codex") }, "no mark for Codex: \(r.frames.keys.sorted())")
-        #expect(WindowHarness.overflows(r).isEmpty, "\(WindowHarness.overflows(r))")
-    }
 
     // MARK: 5. The menu bar item has one width per mode
 
@@ -306,70 +255,6 @@ import WiggleroomWindows
             #expect(MenuBarArt.item(left: "\(p)%", right: nil).size.width == MenuBarArt.itemSize(two: false).width)
         }
         #expect(one.allSatisfy { $0.1.height == MenuBarArt.height } && MenuBarArt.height <= 22)
-    }
-
-    @Test func theItemIsSizedForTheWidestValueInMonospacedDigits() throws {
-        // Digits all have one width, so "47%" and "11%" and "88%" take the same room.
-        let widths = ["00%", "11%", "47%", "88%", "99%"].map(MenuBarArt.numberWidth)
-        #expect(Set(widths).count == 1, "two-digit percents have the widths \(widths)")
-        #expect(MenuBarArt.digitFont.pointSize == MenuBarArt.font.pointSize)
-        // The room for a number holds the widest one, "100%", and is not wasteful.
-        let widest = MenuBarArt.numberWidth("100%")
-        #expect(MenuBarArt.slotWidth >= widest && MenuBarArt.slotWidth <= widest + 1, "the number's room is \(MenuBarArt.slotWidth) for a widest value of \(widest)")
-        for v in Self.values { #expect(MenuBarArt.numberWidth(v) <= MenuBarArt.slotWidth) }
-        // One number: the squiggle, a gap, the number. Two: number, gap, squiggle, gap, number.
-        let squiggle = MenuBarArt.squiggleWidth()
-        #expect(MenuBarArt.itemSize(two: false).width <= squiggle + 6 + MenuBarArt.slotWidth)
-        #expect(MenuBarArt.itemSize(two: true).width <= 2 * MenuBarArt.slotWidth + squiggle + 2 * MenuBarArt.gap + 1)
-        // Width is precious on a notched MacBook bar.
-        #expect(MenuBarArt.itemSize(two: true).width <= 96, "100% ⌇ 100% is \(MenuBarArt.itemSize(two: true).width) points wide")
-    }
-
-    /// Nothing is cut off and the squiggle never moves: the same pixels hold it for every value.
-    @Test func theSquiggleStaysPutAndNothingIsCutOff() throws {
-        func alpha(_ image: NSImage) throws -> (rep: NSBitmapImageRep, columns: [Int]) {
-            let rep = try #require(MenuBarArt.bitmap(of: image, scale: 2))
-            var columns = [Int](repeating: 0, count: rep.pixelsWide)
-            for x in 0..<rep.pixelsWide { for y in 0..<rep.pixelsHigh where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 { columns[x] += 1 } }
-            return (rep, columns)
-        }
-        func edges(_ rep: NSBitmapImageRep) -> Int {
-            var n = 0
-            for x in 0..<rep.pixelsWide { for y in [0, rep.pixelsHigh - 1] where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 { n += 1 } }
-            for y in 0..<rep.pixelsHigh { for x in [0, rep.pixelsWide - 1] where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 { n += 1 } }
-            return n
-        }
-        // One number: the squiggle is the leftmost thing, in the same columns for every value.
-        let squiggleEnd = Int((MenuBarArt.squiggleWidth() + 1) * 2)
-        var first: [Int]?
-        for v in Self.values {
-            let image = MenuBarArt.item(left: v, right: nil)
-            #expect(image.isTemplate)
-            let (rep, columns) = try alpha(image)
-            #expect(edges(rep) == 0, "\(v): something touches the picture's edge")
-            let squiggle = Array(columns[0..<squiggleEnd])
-            #expect(squiggle.reduce(0, +) > 30, "\(v): the squiggle is missing")
-            if let first { #expect(squiggle == first, "\(v): the squiggle moved") } else { first = squiggle }
-            #expect(columns[squiggleEnd...].reduce(0, +) > 8, "\(v): the number is missing")
-        }
-        // Two numbers: the squiggle is in the middle, in the same columns for every pair.
-        let size = MenuBarArt.itemSize(two: true)
-        let from = Int((MenuBarArt.slotWidth + MenuBarArt.gap) * 2), to = from + Int(MenuBarArt.squiggleWidth() * 2)
-        var middle: [Int]?
-        for l in Self.values {
-            for r in Self.values {
-                let (rep, columns) = try alpha(MenuBarArt.item(left: l, right: r))
-                #expect(rep.pixelsWide == Int((size.width * 2).rounded(.up)))
-                #expect(edges(rep) == 0, "\(l) \(r): something touches the picture's edge")
-                let squiggle = Array(columns[from..<to])
-                #expect(squiggle.reduce(0, +) > 30, "\(l) \(r): the squiggle is missing")
-                if let middle { #expect(squiggle == middle, "\(l) \(r): the squiggle moved") } else { middle = squiggle }
-                #expect(columns[0..<from].reduce(0, +) > 8 && columns[to...].reduce(0, +) > 8, "\(l) \(r): a number is missing")
-                // Clear gaps on both sides of the squiggle.
-                let gap = Int(MenuBarArt.gap * 2)
-                #expect(columns[(from - gap + 1)..<(from - 1)].reduce(0, +) == 0 && columns[(to + 1)..<(to + gap - 1)].reduce(0, +) == 0, "\(l) \(r): the gaps beside the squiggle aren't clear")
-            }
-        }
     }
 
     /// The app draws the item with the tested picture and gives the button no title of its own

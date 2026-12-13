@@ -8,7 +8,10 @@ import WiggleroomUI
 @MainActor
 public enum WindowFactory {
     public static func makeWindow<V: View>(title: String, root: V) -> NSWindow {
-        let w = QuietFocusWindow(contentViewController: NSHostingController(rootView: root))
+        let hosting = NSHostingController(rootView: root)
+        // The window is as big as its content asks for, and follows it when a row comes or goes.
+        hosting.sizingOptions = [.preferredContentSize]
+        let w = QuietFocusWindow(contentViewController: hosting)
         w.title = title
         w.styleMask = [.titled, .closable, .miniaturizable]
         w.isReleasedWhenClosed = false
@@ -54,6 +57,11 @@ public enum WindowHarness {
         public var image: NSBitmapImageRep?
         /// For a scrolling window, all of its content in one picture.
         public var fullImage: NSBitmapImageRep? = nil
+        /// The class names of every AppKit view in the window: the tests look here for
+        /// dropdowns (pop-up buttons) and scroll views, which the compact windows must not have.
+        public var viewClasses: Set<String> = []
+        public var hasScrollView: Bool { viewClasses.contains { $0.contains("ScrollView") } }
+        public var hasDropdown: Bool { viewClasses.contains { $0.contains("PopUpButton") || $0.contains("ComboBox") || $0.contains("MenuButton") } }
     }
 
     /// How many windows the harness has asked AppKit to show. Stays 0 unless the opt-in
@@ -121,8 +129,19 @@ public enum WindowHarness {
         let inWindow = view.convert(view.bounds, to: nil)
         let top = w.frame.height - inWindow.maxY
         let frames = recorder.frames.mapValues { $0.offsetBy(dx: -inWindow.minX, dy: -top) }
-        return Result(contentSize: view.frame.size, fittingSize: view.fittingSize, visibleWidth: view.frame.width - scrollerWidth,
-                      frames: frames, image: image, fullImage: full)
+        var result = Result(contentSize: view.frame.size, fittingSize: view.fittingSize, visibleWidth: view.frame.width - scrollerWidth,
+                            frames: frames, image: image, fullImage: full)
+        result.viewClasses = classNames(in: view)
+        return result
+    }
+
+    static func classNames(in v: NSView) -> Set<String> {
+        var out: Set<String> = [String(describing: type(of: v))]
+        // (An AppKit control's own class and what it inherits from: SwiftUI wraps them in private subclasses.)
+        var c: AnyClass? = type(of: v).superclass()
+        while let k = c, k != NSView.self, k != NSObject.self { out.insert(String(describing: k)); c = k.superclass() }
+        for s in v.subviews { out.formUnion(classNames(in: s)) }
+        return out
     }
 
     /// The scrolled content has no background of its own; put the window's behind it.

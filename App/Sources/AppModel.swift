@@ -41,6 +41,13 @@ final class AppModel: WindowModel {
     @Published var popoverOrder: MenuBarChoice?
     /// The rows' order at that moment, so new numbers don't move them while it is open.
     @Published var popoverRows: [Tool] = []
+    /// The tool pills that are on, the one turned on longest ago first (the UI spec of Dec 12).
+    /// Saved, so "a third pill turns off the oldest" still knows which is the oldest after a relaunch.
+    @Published var pillOrder: [Tool] {
+        didSet { defaults.set(MenuBarPills(tools: pillOrder, auto: false).savedOrder, forKey: Keys.pillOrder) }
+    }
+    /// The row the arrow keys are on in the popover.
+    @Published var popoverCursor: MenuBarChoice?
 
     // Codex (0.2). Connecting is only an opt-in: nothing in Codex changes.
     @Published private(set) var codexConnected: Bool
@@ -70,15 +77,23 @@ final class AppModel: WindowModel {
         static let setupDone = "setupDone"
         static let menuBarChoice = "menuBarShows"
         static let menuBarRight = "menuBarShowsRight"
+        static let pillOrder = "menuBarPillOrder"
         static let codexConnected = "codexConnected"
         static let grokConnected = "grokConnected"
     }
 
     init() {
         showMenuBar = defaults.bool(forKey: Keys.menuBar)   // off by default (PRD section 5)
-        let setup = MenuBarSetup.stored(left: defaults.string(forKey: Keys.menuBarChoice), right: defaults.string(forKey: Keys.menuBarRight))
+        let stored = MenuBarSetup.stored(left: defaults.string(forKey: Keys.menuBarChoice), right: defaults.string(forKey: Keys.menuBarRight))
+        // Settings saved by 0.3.0 carry over as pills (spec section 4): a picked tool is its one
+        // pill, two numbers are two pills, "Highest of my tools" is Auto, and a menu bar item
+        // that was switched off stays off. What the pills mean is what the menu bar shows.
+        let pills = MenuBarPills(shown: defaults.bool(forKey: Keys.menuBar), setup: stored,
+                                 order: MenuBarPills.turnOnOrder(from: defaults.string(forKey: Keys.pillOrder)))
+        let setup = pills.isShown ? pills.setup : stored
         menuBarChoice = setup.left
         menuBarRight = setup.right
+        pillOrder = pills.tools
         codexConnected = defaults.bool(forKey: Keys.codexConnected)   // off until the user connects
         grokConnected = defaults.bool(forKey: Keys.grokConnected)     // off until the user connects
         if let d = defaults.data(forKey: Keys.alerts), let a = try? JSONDecoder().decode(AlertSettings.self, from: d) {
@@ -192,6 +207,8 @@ final class AppModel: WindowModel {
         codexWatcherState = .stopped
         codexConnected = false
         defaults.set(false, forKey: Keys.codexConnected)
+        // A disconnected tool loses its Menu Bar pill.
+        menuBarPills = menuBarPills.removing(.codex)
         codexSnapshot = nil
         CodexStore.remove(paths: paths)
         publishToWidget()
@@ -263,6 +280,7 @@ final class AppModel: WindowModel {
         grokWatcherState = .stopped
         grokConnected = false
         defaults.set(false, forKey: Keys.grokConnected)
+        menuBarPills = menuBarPills.removing(.grok)
         grokSnapshot = nil
         grokStatus = .waiting
         GrokStore.remove(paths: paths)
@@ -450,6 +468,7 @@ final class AppModel: WindowModel {
         showMenuBar = false
         menuBarChoice = .default
         menuBarRight = nil
+        pillOrder = []
         alerts = .default
         notes.append(problems.isEmpty ? "All Wiggleroom data was deleted." : "Some files couldn't be deleted: \(problems.joined(separator: "; ")).")
         lastMessage = notes.joined(separator: " ")

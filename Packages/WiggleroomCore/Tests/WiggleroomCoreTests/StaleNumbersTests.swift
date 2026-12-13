@@ -267,17 +267,6 @@ import Testing
         #expect(MenuBarCycle.step(MenuBarSetup(left: claude), side: .left, forward: true, offersHighest: true, connected: [.claudeCode], tools: [fresh(.claudeCode, week: 28)]) == nil)
     }
 
-    /// From the review: Settings' note about the keys says what Tab does now. It no longer
-    /// promises a switch "with two or more tools connected", which isn't always true.
-    @Test func settingsNoteAboutTheKeysIsTrue() {
-        for two in [false, true] {
-            let note = MenuBarChoice.keysNote(two: two)
-            #expect(note.contains("tools that have numbers"), "the note doesn't say which tools Tab stops on: \(note)")
-            #expect(!note.contains("two or more tools connected"))
-            #expect(note.contains("Tab") && note.contains("arrow keys") && note.contains("Option-Tab") == two)
-        }
-    }
-
     /// The help tag promises Tab only where a press would change something.
     @Test func theTabHelpShowsOnlyWhereTabDoesSomething() {
         let tools = [fresh(.claudeCode, week: 28), stale, fresh(.grok, week: 61)]

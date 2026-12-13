@@ -56,7 +56,7 @@ Wiggleroom writes nothing in Grok's or Grok Bot's folders. Disconnecting Grok de
 
 There is no network code in the app, the widget or the helper. An automated test fails the build if networking code appears in the source, and another check inspects the built app for networking functions. Wiggleroom never needs the internet.
 
-Wiggleroom never connects to the internet. The Support Wiggleroom button in Settings opens in your browser only when you click it. Settings' few other links (Releases, Help and Source Code, and Details, which opens this page) work the same way: each is a fixed github.com address with nothing added to it, and clicking it hands that address to your browser. Wiggleroom can't look for updates by itself for the same reason, so Settings tells you where new versions come from.
+Wiggleroom never connects to the internet. The Sponsor link in Settings opens in your browser only when you click it. Settings' few other links (Releases, Help, and Details, which opens this page) work the same way: each is a fixed github.com address with nothing added to it, and clicking it hands that address to your browser. Wiggleroom can't look for updates by itself; Settings says how to get new versions.
 
 ## Changing your Claude Code settings
 
@@ -69,7 +69,7 @@ Wiggleroom edits `~/.claude/settings.json` only when you click **Connect** or **
 
 ## Deleting your data
 
-**Settings > Your data > Delete all Wiggleroom data** disconnects from Claude Code, Codex and Grok, deletes every numbers file (Claude Code's, Codex's, Grok's and the widget's copies) and resets Wiggleroom's preferences. It never touches anything in `~/.codex`, `~/.grok` or Grok Bot's folder. Backups of your Claude Code settings are your own settings, so they're kept in `settings-backups/`; delete that folder yourself if you don't want them. If you tried the one-day Headroom preview (this app's name before it was renamed), it also clears that preview's folder, `~/Library/Application Support/io.github.garoknows.headroom/`, the same way. It never touches `~/Library/Application Support/Headroom/`, which belongs to an unrelated app.
+**Settings > Your Data > Delete…** disconnects from Claude Code, Codex and Grok, deletes every numbers file (Claude Code's, Codex's, Grok's and the widget's copies) and resets Wiggleroom's preferences. It never touches anything in `~/.codex`, `~/.grok` or Grok Bot's folder. Backups of your Claude Code settings are your own settings, so they're kept in `settings-backups/`; delete that folder yourself if you don't want them. If you tried the one-day Headroom preview (this app's name before it was renamed), it also clears that preview's folder, `~/Library/Application Support/io.github.garoknows.headroom/`, the same way. It never touches `~/Library/Application Support/Headroom/`, which belongs to an unrelated app.
 
 ## Questions
 
