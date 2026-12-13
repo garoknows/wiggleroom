@@ -142,6 +142,47 @@ import Testing
         #expect(!AlertPlanner.evaluate(tools: tools, settings: .default, record: AlertRecord(), now: now).alerts.isEmpty)
     }
 
+    /// From the review: the setup window still has one switch, "Alert me when I pass 90%". It
+    /// must mean the 90% pill, so the switch and the pills can never disagree.
+    @Test func theSetupWindowsAlertSwitchIsThe90Pill() {
+        let off = AlertSettings.default.toggling(90)
+        let on = off.setting(90, on: true)
+        #expect(on.enabled && on.thresholds == [90] && on.isOn(90), "turning the switch on from 'alerts off' gave \(on)")
+        #expect(AlertSettings.default.setting(90, on: false) == off)
+        // Only the 75% pill on: the 90% switch reads off, and turning it on keeps 75%.
+        let seventyFive = off.toggling(75)
+        #expect(!seventyFive.isOn(90) && seventyFive.setting(90, on: true).thresholds == [75, 90])
+        // No change when it already is what is asked for.
+        #expect(AlertSettings.default.setting(90, on: true) == .default && off.setting(90, on: false) == off)
+    }
+
+    /// From the review: what VoiceOver hears after a pill is toggled names what the menu bar shows now.
+    @Test func theAnnouncementAfterATogglesNamesEveryNumber() {
+        let tools = [ToolDisplay(tool: claude, display: fresh), ToolDisplay(tool: grok, display: display(week: 61, read: now.addingTimeInterval(-60), reset: now.addingTimeInterval(86400)))]
+        let all: [Tool] = [claude, codex, grok]
+        let two = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .tool(claude), right: .tool(grok)), tools: tools, connected: all)
+        #expect(two == "Menu bar: Claude Code 41 percent, Grok 61 percent", "VoiceOver hears: \(two)")
+        let one = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .tool(grok)), tools: tools, connected: all)
+        #expect(one == "Menu bar: Grok, 61 percent", "VoiceOver hears: \(one)")
+        let auto = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .highest), tools: tools, connected: all)
+        #expect(auto.hasPrefix("Menu bar: Highest of my tools") && auto.contains("61 percent"), "VoiceOver hears: \(auto)")
+        // A side without numbers says so.
+        let dash = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .tool(claude), right: .tool(codex)), tools: tools, connected: all)
+        #expect(dash == "Menu bar: Claude Code 41 percent, Codex has no numbers yet", "VoiceOver hears: \(dash)")
+    }
+
+    /// From the review: every pill in the popover says "Menu Bar", so VoiceOver needs the tool's
+    /// name in its label. And only a watcher that has stopped gets an orange line: one that is
+    /// just starting doesn't.
+    @Test func thePopoverPillsNameTheirToolAndOnlyAStoppedWatcherWarns() {
+        for tool in Tool.allCases {
+            #expect(UICaptions.pillLabel(tool) == "\(tool.displayName) in the menu bar")
+        }
+        let lines = WatcherSummary.lines(tools: [claude, codex, grok], status: [claude: .starting, codex: .problem(WatcherSummary.codexStopped), grok: .watching])
+        #expect(lines.count == 3)
+        #expect(lines.filter(\.stopped).map(\.text) == ["Not watching Codex: \(WatcherSummary.codexStopped)"], "stopped: \(lines.filter(\.stopped).map(\.text))")
+    }
+
     // MARK: Title Case
 
     @Test func theTitleCaseRule() {

@@ -67,7 +67,7 @@ public struct SetupView<Model: WindowModel>: View {
                 }
 
                 step(3, "Options") {
-                    Toggle("Alert me when I pass 90% of my weekly limit", isOn: $model.alerts.enabled)
+                    Toggle("Alert me when I pass 90% of my weekly limit", isOn: Binding(get: { model.alerts.isOn(90) }, set: { model.alerts = model.alerts.setting(90, on: $0) }))
                     Toggle("Show my weekly percent in the menu bar", isOn: $model.showMenuBar)
                     Toggle("Open Wiggleroom at login (it keeps the widget up to date)", isOn: $openAtLogin)
                 }

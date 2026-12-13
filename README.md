@@ -87,7 +87,7 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 
 ## Uninstall
 
-1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete…** next to "Delete all Wiggleroom data", which also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
+1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete…** next to **Your Data**, which deletes all Wiggleroom data and also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
 2. Quit Wiggleroom (click it in the menu bar, then **Quit**; or press ⌘Q in its Settings window), then drag Wiggleroom to the Trash.
 
 If you delete the app without disconnecting, your previous status line keeps working: the setting Wiggleroom wrote runs it directly when Wiggleroom is gone. Disconnecting is still the tidy way, because it removes Wiggleroom's entry from your settings. Backups of your settings are in `~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/`.

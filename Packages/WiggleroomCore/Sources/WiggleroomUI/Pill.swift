@@ -10,12 +10,15 @@ public struct Pill: View {
     /// False where the keyboard never lands on a control (the popover: its keys go through a table).
     let focusable: Bool
     let help: String?
+    /// What VoiceOver calls it, when the title alone doesn't say (nil: the title).
+    let label: String?
     /// The name the layout tests find it by.
     let probe: String?
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
 
-    public init(_ title: String, isOn: Bool, enabled: Bool = true, focusable: Bool = true, help: String? = nil, probe: String? = nil, action: @escaping () -> Void) {
+    public init(_ title: String, isOn: Bool, enabled: Bool = true, focusable: Bool = true, help: String? = nil, label: String? = nil, probe: String? = nil, action: @escaping () -> Void) {
+        self.label = label
         self.title = title
         self.isOn = isOn
         self.enabled = enabled
@@ -49,13 +52,24 @@ public struct Pill: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .focusable(focusable)
+        // (Only ever switched off: a button is a keyboard stop by itself, and asking for it
+        // again could make it two.)
+        .modifier(KeptOutOfFocus(apply: !focusable))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
-        .accessibilityLabel(title)
+        .accessibilityLabel(label ?? title)
         .accessibilityValue(isOn ? UICaptions.on : UICaptions.off)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .help(help ?? title)
         .layoutProbe(probe)
+    }
+}
+
+/// Keeps a control out of the keyboard focus, or leaves it exactly as it is.
+struct KeptOutOfFocus: ViewModifier {
+    let apply: Bool
+
+    func body(content: Content) -> some View {
+        if apply { content.focusable(false) } else { content }
     }
 }

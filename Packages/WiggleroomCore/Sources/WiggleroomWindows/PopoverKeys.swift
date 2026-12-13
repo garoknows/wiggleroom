@@ -16,8 +16,9 @@ public enum PopoverKeyAction: Equatable, Sendable {
 }
 
 /// The popover's keys, as a table that can be tested without the app:
-/// - Tab and the Down arrow move the menu bar's pick to the next choice, Shift-Tab and the Up
-///   arrow to the one before. With Option held they move the right number instead.
+/// - Tab moves the menu bar's one-number pick to the next choice with current numbers, and
+///   Shift-Tab to the one before.
+/// - The Down and Up arrows move the row cursor; Space or Return turns that row's pill on or off.
 /// - Command-comma opens Settings, Command-R checks every tool again, Command-Q quits and
 ///   Escape closes the popover. These are the standard macOS keys where there is one.
 /// Tab no longer walks the keyboard focus through the controls, which is why each of the

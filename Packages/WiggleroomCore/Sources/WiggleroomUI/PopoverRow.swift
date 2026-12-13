@@ -106,7 +106,7 @@ public struct PopoverToolRow: View {
                     .layoutProbe("popover: extra \(raw) \(extra.id)")
                 }
             }
-            Pill(UIText.menuBar, isOn: isOn, focusable: false, help: UICaptions.pillKeysHelp,
+            Pill(UIText.menuBar, isOn: isOn, focusable: false, help: UICaptions.pillKeysHelp, label: UICaptions.pillLabel(tool),
                  probe: "popover: pill \(raw)" + (isOn ? " (on)" : ""), action: toggle)
         }
         // The arrow keys' row: a quiet highlight behind it, drawn outside its layout.

@@ -60,7 +60,7 @@ Wiggleroom never connects to the internet. The Sponsor link in Settings opens in
 
 ## Changing your Claude Code settings
 
-Wiggleroom edits `~/.claude/settings.json` only when you click **Connect** or **Disconnect** (or **Delete…** next to "Delete all Wiggleroom data", which disconnects). Each time it:
+Wiggleroom edits `~/.claude/settings.json` only when you click **Connect** or **Disconnect** (or **Delete…** next to **Your Data**, which also disconnects). Each time it:
 
 - saves a backup first, in Wiggleroom's own private folder (never next to the file, so it can't land in a dotfiles repository),
 - changes only the `statusLine` setting and leaves every other character as you wrote it,

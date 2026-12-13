@@ -36,14 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         model.refreshConnection()
         if settingsWindow == nil {
-            settingsWindow = makeWindow(title: "Wiggleroom Settings", root: SettingsView(model: model, openSetup: { [weak self] in self?.showSetup() }))
+            settingsWindow = makeWindow(title: UIText.settingsWindow, root: SettingsView(model: model, openSetup: { [weak self] in self?.showSetup() }))
         }
         present(settingsWindow)
     }
 
     func showSetup() {
         if setupWindow == nil {
-            setupWindow = makeWindow(title: "Set Up Wiggleroom", root: SetupView(model: model, done: { [weak self] in
+            setupWindow = makeWindow(title: UIText.setupWindow, root: SetupView(model: model, done: { [weak self] in
                 self?.setupWindow?.close()
             }))
         }

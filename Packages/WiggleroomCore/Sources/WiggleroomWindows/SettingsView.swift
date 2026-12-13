@@ -44,16 +44,16 @@ public struct SettingsView<Model: WindowModel>: View {
         }.opacity(0).frame(width: 0, height: 0).accessibilityHidden(true))
         .onAppear { model.refreshConnection(); model.refreshNotificationPermission() }
         .confirmationDialog(UICaptions.disconnectQuestion, isPresented: $confirmDisconnect) {
-            Button(UIText.disconnect) { model.disconnect(); outcome = model.lastMessage }
+            Button(UIText.disconnect) { model.disconnect(); report() }
         } message: {
             Text(UICaptions.disconnectMessage)
         }
         .confirmationDialog(UICaptions.deleteQuestion, isPresented: $confirmDelete) {
-            Button(UIText.delete, role: .destructive) { model.deleteAllData(); outcome = model.lastMessage }
+            Button(UIText.deleteConfirm, role: .destructive) { model.deleteAllData(); report() }
         } message: {
             Text(UICaptions.deleteMessage)
         }
-        .alert(Tool.claudeCode.displayName, isPresented: Binding(get: { outcome != nil }, set: { if !$0 { outcome = nil } })) {
+        .alert(AboutText.name, isPresented: Binding(get: { outcome != nil }, set: { if !$0 { outcome = nil } })) {
             Button(UIText.ok) { outcome = nil }
         } message: {
             Text(outcome ?? UIText.ok)
@@ -64,6 +64,13 @@ public struct SettingsView<Model: WindowModel>: View {
 // MARK: The sections
 
 extension SettingsView {
+    /// Shows what the last action had to say (its result, or why it didn't happen), once the
+    /// question that started it has gone away.
+    func report() {
+        let message = model.lastMessage
+        DispatchQueue.main.async { outcome = message }
+    }
+
     /// A tool's numbers, or nil when it has none.
     func numbers(_ tool: Tool) -> UsageDisplay? {
         if tool == .claudeCode { return model.display }
@@ -91,7 +98,7 @@ extension SettingsView {
                     SettingsButton(model.connectedElsewhere ? UIText.updateConnection : UIText.connect, row: Tool.claudeCode.displayName,
                                    width: model.connectedElsewhere ? nil : WindowSizes.settingsButtonWidth, prominent: true) {
                         model.connect()
-                        outcome = model.lastMessage
+                        report()
                     }
                 }
             }
@@ -109,8 +116,10 @@ extension SettingsView {
                     SettingsCaption(detail, name: "detail \(entry.0.displayName)", warning: entry.1.warning)
                 }
             }
-            // A watcher that isn't running, in the same words as the popover.
-            ForEach(Array(model.watcherLines.filter { !$0.ok }.enumerated()), id: \.offset) { i, line in
+            // A watcher that has stopped, in the same words as the popover. (Not for a tool
+            // that already has a line of its own above: one line per tool is enough.)
+            let explained = [(Tool.claudeCode, claudeShort), (.codex, codexShort), (.grok, grokShort)].filter { $0.1.detail != nil }.map(\.0.displayName)
+            ForEach(Array(model.watcherLines.filter(\.stopped).filter { line in !explained.contains { line.text.contains($0) } }.enumerated()), id: \.offset) { i, line in
                 SettingsCaption(line.text, name: "watcher \(i)", warning: true)
             }
             if !model.canShareWithWidget {
@@ -125,8 +134,12 @@ extension SettingsView {
     /// says the tool wasn't found or isn't being watched.
     @ViewBuilder func toolButton(_ tool: Tool, connected: Bool, installed: Bool, status: ToolStatusLine.Short,
                                  connect: @escaping () -> Void, disconnect: @escaping () -> Void, check: @escaping () -> Void) -> some View {
-        if connected && status.text == UIText.notWatching {
-            SettingsButton(UIText.checkAgain, row: tool.displayName, action: check).help(UICaptions.checkAgainHelp)
+        if connected && (status.text == UIText.notWatching || status.text == UIText.notFound) {
+            // The row's words ask for Check Again, and the tool can still be disconnected.
+            HStack(spacing: 8) {
+                SettingsButton(UIText.checkAgain, row: tool.displayName, width: nil, action: check).help(UICaptions.checkAgainHelp)
+                SettingsButton(UIText.disconnect, row: tool.displayName, width: nil, action: disconnect)
+            }
         } else if connected {
             SettingsButton(UIText.disconnect, row: tool.displayName, action: disconnect)
         } else if installed {
@@ -158,10 +171,9 @@ extension SettingsView {
             }
             if !pills.isShown {
                 // With every pill off there is no menu bar item, and so no list to quit from.
-                SettingsRow(UIText.notInMenuBar) {
+                SettingsRow(UIText.notInMenuBar, help: UICaptions.hidden) {
                     SettingsButton(UIText.quit, row: UIText.notInMenuBar) { model.quit() }.help(UICaptions.quitHelp)
                 }
-                SettingsCaption(UICaptions.hidden, name: "hidden")
             }
         }
     }
@@ -190,7 +202,12 @@ extension SettingsView {
     @ViewBuilder var general: some View {
         SettingsSection(UIText.general) {
             SettingsRow(UIText.openAtLogin) {
-                Toggle(UIText.openAtLogin, isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                Toggle(UIText.openAtLogin, isOn: Binding(get: { model.launchAtLogin }, set: { on in
+                    // macOS can refuse the change: say why, since the switch just flips back.
+                    let before = model.lastMessage
+                    model.setLaunchAtLogin(on)
+                    if model.lastMessage != before { report() }
+                }))
                     .labelsHidden().toggleStyle(.switch)
                     .layoutProbe("settings: control \(UIText.openAtLogin): switch")
             }

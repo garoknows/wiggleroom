@@ -94,7 +94,7 @@ In Wiggleroom's Settings:
 - **Quit:** in the list, at the bottom. While Wiggleroom isn't in the menu bar, Settings has a Quit button instead, and ⌘Q works in the Settings window.
 - **New versions:** Wiggleroom can't look for updates by itself, because it never connects to the internet. Get new versions with `brew upgrade --cask wiggleroom`, or from the [Releases](https://github.com/garoknows/wiggleroom/releases) page. Settings > About has the same command and a Releases link.
 - **Open at Login:** keeps the widget current after a restart. On by default after setup.
-- **Your data:** **Reveal in Finder** shows the data file, and **Delete…** deletes all Wiggleroom data.
+- **Your Data:** **Reveal** shows the data file in Finder, and **Delete…** deletes all Wiggleroom data.
 
 ## What the widget states mean
 
@@ -114,7 +114,7 @@ In Wiggleroom's Settings:
 
 ## Uninstall
 
-1. In Wiggleroom's Settings, click **Disconnect** (your previous status line comes back), or **Delete…** next to "Delete all Wiggleroom data" (also disconnects).
+1. In Wiggleroom's Settings, click **Disconnect** (your previous status line comes back), or **Delete…** next to **Your Data** (deletes all Wiggleroom data and also disconnects).
 2. Quit Wiggleroom (click it in the menu bar, then **Quit**; or press ⌘Q in its Settings window), then drag Wiggleroom to the Trash.
 
 Codex and Grok need nothing undone: Wiggleroom never changed anything in them.

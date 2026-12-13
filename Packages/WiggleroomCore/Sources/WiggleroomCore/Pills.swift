@@ -117,6 +117,36 @@ extension AlertSettings {
     }
 }
 
+extension AlertSettings {
+    /// A level's pill set on or off: what the setup window's one switch ("Alert me when I pass
+    /// 90%") does, so that switch and the pills in Settings can never disagree.
+    public func setting(_ level: Int, on: Bool) -> AlertSettings {
+        isOn(level) == on ? self : toggling(level)
+    }
+}
+
+extension WatcherLine {
+    /// True for a watcher that has stopped ("Not watching Codex: …"): the popover and Settings
+    /// give it an orange line. A watcher that is only starting gets none.
+    public var stopped: Bool { !ok && text.hasPrefix("Not watching") }
+}
+
+extension MenuBarAnnouncement {
+    /// What VoiceOver says after a pill was turned on or off: every number the menu bar shows
+    /// now. One number: "Menu bar: Grok, 61 percent". Two: "Menu bar: Claude Code 41 percent,
+    /// Grok 61 percent".
+    public static func text(pills setup: MenuBarSetup, tools: [ToolDisplay], connected: [Tool]) -> String {
+        guard setup.showsTwo else { return text(setup: setup, side: .left, tools: tools, connected: connected) }
+        let state = MenuBarState.make(setup: setup, tools: tools, connected: connected)
+        return "Menu bar: " + state.tooltip.dropFirst("Wiggleroom: ".count)
+    }
+}
+
+extension UICaptions {
+    /// What VoiceOver calls a tool's Menu Bar pill in the popover, where every pill shows the same two words.
+    public static func pillLabel(_ tool: Tool) -> String { "\(tool.displayName) in the menu bar" }
+}
+
 /// Every title Wiggleroom's windows show, in one place, and the Title Case rule they follow
 /// (spec principle 3): section headers, row labels, buttons, pills and short statuses.
 /// Sentences and captions stay in sentence case and are not listed here.
@@ -143,6 +173,8 @@ public enum UIText {
     public static let showHow = "Show How…"
     public static let reveal = "Reveal"
     public static let delete = "Delete…"
+    /// The confirming button of the "Delete all Wiggleroom data?" question: the final action, so no ellipsis.
+    public static let deleteConfirm = "Delete"
     public static let openSettings = "Open Settings"
     public static let settings = "Settings…"
     public static let quit = "Quit"
@@ -167,13 +199,14 @@ public enum UIText {
     public static let needsAttention = "Needs Attention"
     // Window titles
     public static let settingsWindow = "Wiggleroom Settings"
+    public static let setupWindow = "Set Up Wiggleroom"
 
     /// Every fixed title, for the test that reads them all.
     public static let titles: [String] = [
         tools, menuBar, alerts, general, about, show, alertAt, openAtLogin, widget, yourData, notifications, notInMenuBar,
         connect, disconnect, updateConnection, checkAgain, showHow, reveal, delete, openSettings, settings, quit,
         releases, sponsor, help, details, cancel, ok, auto, autoHighest,
-        notConnected, notFound, noNumbersYet, notWatching, noPlanLimits, needsUpdate, appMoved, needsAttention, settingsWindow,
+        notConnected, notFound, noNumbersYet, notWatching, noPlanLimits, needsUpdate, appMoved, needsAttention, settingsWindow, setupWindow, deleteConfirm,
     ] + AlertSettings.choices.map(level) + Tool.allCases.map(\.displayName)
 
     /// The only words that may be lowercase inside a title. Never as its first word.
@@ -279,7 +312,7 @@ public enum UICaptions {
     /// Settings > Tools: the one line under the rows, as plain text and with its link.
     public static let toolsFooter = "Reads only numbers each tool saves on your Mac. Details"
     public static let toolsFooterMarkdown = "Reads only numbers each tool saves on your Mac. [Details](\(AppLinks.privacy))"
-    public static let unsigned = "This copy isn't signed, so widgets get no numbers from it. Install the signed release to use the widget."
+    public static let unsigned = "This copy isn't signed, so widgets get no numbers from it."
     public static let hidden = "Wiggleroom isn't in the menu bar. Turn on a pill to show it."
     public static let alerts = "One alert per level, for each tool and each limit."
     public static let data = "Keeps only percents, reset times and limit names. No network code."

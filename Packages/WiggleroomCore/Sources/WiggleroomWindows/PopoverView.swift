@@ -66,7 +66,7 @@ public struct PopoverView<Model: WindowModel>: View {
             }
             .layoutProbe("popover: footer")
             // A watcher that has stopped still gets its line. "Watching …" is gone: the rows say it.
-            ForEach(Array(model.watcherLines.filter { !$0.ok }.enumerated()), id: \.offset) { i, line in
+            ForEach(Array(model.watcherLines.filter(\.stopped).enumerated()), id: \.offset) { i, line in
                 Label(line.text, systemImage: "exclamationmark.triangle")
                     .font(.system(size: 11))
                     .foregroundStyle(p.amber)

@@ -17,7 +17,7 @@ flowchart LR
     A -- "one snapshot per connected tool" --> G["App Group: snapshots.json<br/>(+ snapshot.json for 0.1)"]
     G --> W["Widgets"]
     A --> M["Menu bar item + popover"]
-    P["Menu bar shows:<br/>Highest of my tools, or the tool you pick<br/>(one number, or a left and a right pick)"] --> M
+    P["Menu Bar pills:<br/>Auto (the highest of the tools), or one or two tools<br/>(one number, or two in list order)"] --> M
     M -- "click a tool's row, or press Tab" --> P
   end
 ```
@@ -58,7 +58,7 @@ flowchart TD
    - **The same in Settings and the setup window (0.3.1):** both are a `QuietFocusWindow`. A control there may take the keyboard focus only because of a key press or a click made in that window within the last second. Opening the window is neither, so nothing has the focus and no button has a ring (in 0.3.0, Claude Code's "Disconnect…" had it). Tab still walks the controls, and with VoiceOver on the window lets the focus follow VoiceOver's cursor. What the tests prove is the window's rule; that macOS hands out the opening focus through this rule on a real Mac is a real-Mac check.
    - **A stale tool (0.3.1):** when a tool's numbers are older than its last reset, its row says "No new numbers since Nov 12" and shows no percent. (When Claude Code has dropped a limit after its reset but keeps replying about the other one, the time of that limit's last reading isn't kept, so the row says "No new numbers since the reset".) A reset time that has passed is never shown. Settings > Tools shows the same state from one rule (`ToolStatusLine.row`): no green checkmark and the same words in orange, also for a tool waiting for its first numbers.
    - **The mark:** one squiggle, a bold line with two gentle bends, in black and white only. The same numbers (`Squiggle`) draw the app icon (white on a black rounded square), the menu bar picture (a template image, so macOS colors it for light, dark and tinted bars), the mark inside the app (in the text color) and `site/icon.svg`.
-   - **Links:** Settings has the only links (Support Wiggleroom, Releases, Help and Source Code, and Details, which opens the privacy page). Each is a fixed github.com address that opens in the browser. The app itself still has no network code.
+   - **Links:** Settings has the only links (Releases, Sponsor, Help, and Details, which opens the privacy page). Each is a fixed github.com address that opens in the browser. The app itself still has no network code.
 8. **Alerts.** At the thresholds the user sets, at most one per level, tool and window.
 
 ## Appendix A: Placement
@@ -117,10 +117,10 @@ Nothing goes to a server: the app, helper and widgets contain no network or Keyc
 | 7 | The pinned tool is waiting, has no numbers or isn't connected | A dash in the menu bar, with the reason in the tooltip. Never another tool's percent. With two numbers, a dash on that side only | Its percent shows as soon as it has one, or pick another tool in the popover | `MenuBarChoiceTests.swift` (every tool, every way of having no number, every mix of the other tools), `MenuBarSidesTests.swift` (every pair of picks) |
 | 7 | Tab is pressed with one connected tool, or with nowhere else that has a number | Nothing changes | By design | `MenuBarSidesTests.swift`, `StaleNumbersTests.swift`, `UISpecTests.swift` |
 | 7 | A connected tool has no current numbers (waiting, or not heard from since its limit reset) | Tab skips it; its pill still works with a click and the menu bar shows a dash | It is a stop again as soon as it has a percent | `StaleNumbersTests.swift`, `UISpecTests.swift` |
-| 7 | A tool's limit has reset since its last reading | "No new numbers since <day>", no percent, never the old reset time; in Settings no checkmark and the same words in orange | The tool's next reply | `StaleNumbersTests.swift`, `Fixes031Tests.swift`, `DisplayTests.swift` |
+| 7 | A tool's limit has reset since its last reading | "No new numbers since <day>", no percent, never the old reset time; in the popover the same in orange ("No New Numbers Since <day>"); in Settings no checkmark and a short orange "Since <day>" | The tool's next reply | `StaleNumbersTests.swift`, `Fixes031Tests.swift`, `DisplayTests.swift` |
 | 7 | The menu bar's value changes ("0%", "47%", "100%", a dash) | The item keeps its width; only switching between one and two numbers changes it | By design | `Fixes031Tests.swift` (every value and pair measured, the squiggle in the same pixels) |
 | 7 | macOS gives the keyboard focus to a control as Settings or the setup window opens (Keyboard navigation on) | The window refuses: nothing has the focus or a ring | By design: only a key press or a click in the window may move the focus | `Fixes031Tests.swift` (in a window that is never shown; the real ring is a real-Mac check) |
-| 7 | The saved right pick is unknown, or the same as the left | Two numbers with a different right pick, never the same one twice | By design | `MenuBarSidesTests.swift` |
+| 7 | Settings saved by 0.3.0 hold "Highest" on one side and a tool on the other, or an unknown right pick | One pill for the tool that is there (or Auto with none): never Auto and a tool together | By design | `PillsTests.swift` |
 | 7 | Two numbers at their widest (`100% ⌇ 100%`) | Both numbers and the squiggle, nothing cut off, in the item's fixed two-number width | By design | `UISpecTests.swift` (every pair is drawn and its ink checked) |
 | 7 | macOS gives the keyboard focus to the popover's first control as it opens (Keyboard navigation on) | No focus ring: no control in the popover can take the focus | By design | `UISpecTests.swift` (reads the views: every button and pill there is kept out of the focus). The real ring is a real-Mac check |
 | 6 | Three tools in the medium widget | Three compact rows, nothing cut off | The reset text shortens first | `WidgetTests.swift` (each row measured at 332 x 138, with the longest texts) |

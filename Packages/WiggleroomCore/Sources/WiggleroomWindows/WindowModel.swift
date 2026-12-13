@@ -82,12 +82,6 @@ extension WindowModel {
         }
     }
 
-    /// Settings' "Show: One number / Two numbers". Going back to one drops the right pick.
-    public var showsTwoNumbers: Bool {
-        get { menuBarRight != nil }
-        set { menuBarSetup = newValue ? menuBarSetup.showingTwo(connected: connectedTools) : menuBarSetup.showingOne() }
-    }
-
     /// Connected tools that have no numbers yet.
     public var waitingTools: [Tool] {
         connectedTools.filter { t in !toolDisplays.contains { $0.tool == t } }
@@ -106,12 +100,6 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
         popoverRows = popoverPlan.tools.map(\.tool)
         // No row has the cursor until a key is pressed.
         popoverCursor = nil
-    }
-
-    /// A pick from the popover (a click on a row or its mark): the left number. Picking the
-    /// tool that is on the right swaps the two sides.
-    public func pickMenuBar(_ choice: MenuBarChoice) {
-        menuBarSetup = menuBarSetup.picking(choice, side: .left)
     }
 
     /// The Menu Bar pills, as one value. They are what the old "Show in the menu bar" switch,
@@ -169,8 +157,11 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
     @discardableResult
     public func toggleCursorPill() -> String? {
         guard let cursor = popoverCursor else { return nil }
+        let before = menuBarPills
         if let tool = cursor.tool { toggleMenuBarPill(tool) } else { toggleAutoPill(canHide: false) }
-        return MenuBarAnnouncement.text(setup: menuBarSetup, side: .left, tools: toolDisplays, connected: connectedTools)
+        // Nothing to say when the press changed nothing (Auto, already on).
+        guard menuBarPills != before else { return nil }
+        return MenuBarAnnouncement.text(pills: menuBarSetup, tools: toolDisplays, connected: connectedTools)
     }
 }
 
@@ -178,7 +169,8 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
 /// tests all use the same numbers.
 public enum WindowSizes {
     public static let setup = CGSize(width: 620, height: 720)
-    /// Settings is this wide. It is as tall as its content, up to this height, and then scrolls.
+    /// Settings is this wide and as tall as its content, which never needs more than this
+    /// height (a test measures every state, and the worst mix of them). It never scrolls.
     public static let settings = CGSize(width: 340, height: 560)
     public static let popoverWidth: CGFloat = 280
     /// The popover's margin on every side, and the gap between its parts.
