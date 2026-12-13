@@ -78,6 +78,41 @@ import Testing
         #expect(UsageFormatter.display(usage, context: ctx(now, .twentyFourHour)).rows[0].resetText == "No new numbers since 10:00")
     }
 
+    /// From the review: Claude Code drops a limit once it has reset, and Wiggleroom keeps that
+    /// limit's last numbers while newer replies keep arriving for the other limit. The saved
+    /// time is then the newest reply's, not the kept limit's reading, so the row must not say
+    /// "since" with that time: it would be false, and it would move with every reply.
+    @Test func aLimitKeptAfterItsResetNeverNamesALaterReply() throws {
+        let morning = date(2027, 1, 14, 9, 10, tz: vegas), reset = date(2027, 1, 14, 13, 0, tz: vegas), reply = date(2027, 1, 14, 15, 5, tz: vegas)
+        let week = date(2027, 1, 18, 1, 0, tz: vegas)
+        let existing = UsageSnapshot(updatedAt: morning, limits: [
+            LimitWindow(id: "five_hour", usedPercent: 80, resetsAt: reset), LimitWindow(id: "seven_day", usedPercent: 31, resetsAt: week)])
+        let incoming = UsageSnapshot(updatedAt: reply, limits: [LimitWindow(id: "seven_day", usedPercent: 33, resetsAt: week)])
+        let merged = SnapshotPolicy.merge(existing: existing, incoming: incoming, now: reply)
+        #expect(merged.limits.count == 2 && merged.updatedAt == reply, "the kept limit is the case this test needs")
+        let shown = UsageFormatter.display(merged, context: ctx(reply.addingTimeInterval(60)))
+        let row = try #require(shown.row("five_hour"))
+        #expect(row.percent == nil)
+        #expect(row.resetText == "No new numbers since the reset" && row.resetTextShort == row.resetText, "the row says: \(row.resetText)")
+        for text in [row.resetText, row.resetTextShort, row.compactResetText] {
+            #expect(!text.contains("3:05") && !text.contains("1:00") && !text.contains("9:10"), "the row names a time it can't know or mustn't show: \(text)")
+        }
+        // The same when the kept limit is the weekly one: the tool's note says the same words.
+        let weekly = UsageSnapshot(updatedAt: reply, limits: [LimitWindow(id: "seven_day", usedPercent: 31, resetsAt: reset)])
+        let tool = ToolDisplay(tool: .claudeCode, display: UsageFormatter.display(weekly, context: ctx(reply.addingTimeInterval(60))))
+        #expect(!tool.hasCurrentNumbers && tool.staleNote == "No new numbers since the reset")
+        #expect(ToolStatusLine.row(tool: .claudeCode, status: "Connected", display: tool.display).lines == ["No new numbers since the reset"])
+    }
+
+    /// From the review: a reading from another year names the year.
+    @Test func aReadingFromAnotherYearNamesTheYear() throws {
+        let old = date(2025, 11, 12, 20, 21, tz: vegas)
+        let row = try #require(tool(.codex, read: old, reset: old.addingTimeInterval(7 * 86400), now: now).display.primary)
+        #expect(row.resetText == "No new numbers since Nov 12, 2025")
+        // The same year: no year, as before.
+        #expect(stale.display.primary?.resetText == "No new numbers since Nov 12")
+    }
+
     /// A reset still ahead reads as before.
     @Test func aResetStillAheadIsShownAsBefore() throws {
         let row = try #require(fresh(.grok, week: 27).display.primary)
@@ -157,11 +192,11 @@ import Testing
     /// The checkmark is there exactly when the tool is plainly connected and the menu bar would
     /// show its percent.
     @Test func theCheckmarkNeedsCurrentNumbers() {
-        let displays: [UsageDisplay?] = [fresh(.codex, week: 5).display, stale.display, nil]
+        // (Which of these has current numbers is written out here, not asked of the code under test.)
+        let displays: [(UsageDisplay?, Bool)] = [(fresh(.codex, week: 5).display, true), (stale.display, false), (nil, false)]
         for status in ["Connected", "Not connected", CodexStatusText.waiting, CodexStatusText.formatChanged, "Connected, but not watching. Click Check Again."] {
-            for d in displays {
+            for (d, current) in displays {
                 let r = ToolStatusLine.row(tool: .codex, status: status, display: d)
-                let current = d.map { ToolDisplay(tool: .codex, display: $0).hasCurrentNumbers } ?? false
                 #expect(r.checkmark == (status == "Connected" && current), "\(status), current \(current): checkmark \(r.checkmark)")
                 #expect(!(r.checkmark && r.warning))
             }
@@ -230,6 +265,17 @@ import Testing
         #expect(MenuBarCycle.step(MenuBarSetup(left: claude), side: .left, forward: true, offersHighest: false, connected: [.claudeCode, .codex], tools: one) == nil)
         // One connected tool: nothing, as in 0.3.0.
         #expect(MenuBarCycle.step(MenuBarSetup(left: claude), side: .left, forward: true, offersHighest: true, connected: [.claudeCode], tools: [fresh(.claudeCode, week: 28)]) == nil)
+    }
+
+    /// From the review: Settings' note about the keys says what Tab does now. It no longer
+    /// promises a switch "with two or more tools connected", which isn't always true.
+    @Test func settingsNoteAboutTheKeysIsTrue() {
+        for two in [false, true] {
+            let note = MenuBarChoice.keysNote(two: two)
+            #expect(note.contains("tools that have numbers"), "the note doesn't say which tools Tab stops on: \(note)")
+            #expect(!note.contains("two or more tools connected"))
+            #expect(note.contains("Tab") && note.contains("arrow keys") && note.contains("Option-Tab") == two)
+        }
     }
 
     /// The help tag promises Tab only where a press would change something.

@@ -188,9 +188,7 @@ extension SettingsView {
             Text("Menu bar")
         } footer: {
             SettingsFooter {
-                Text(model.showsTwoNumbers
-                     ? "The squiggle sits between the two numbers. In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the left number and Option-Tab switches the right one."
-                     : "In the menu bar's list, with two or more tools connected, Tab or the arrow keys switch the tool right away.")
+                Text(MenuBarChoice.keysNote(two: model.showsTwoNumbers))
                     .layoutProbe("settings: menu bar keys note")
             }
         }

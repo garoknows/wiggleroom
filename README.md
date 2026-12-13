@@ -69,7 +69,7 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 ## Good to know
 
 - **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Grok's arrive when the Grok Bot app updates its own usage view. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are. It turns amber after 30 minutes, and the bars dim after 6 hours.
-- **Reset times are always right,** because each tool reports the exact moment its limit resets. After a reset, Wiggleroom says "No new numbers since 12:50 AM" (when it last heard from the tool) instead of guessing 0%, and it never shows a reset time that has already passed. Percentages round up, so Wiggleroom never shows less than you've used.
+- **Reset times are always right,** because each tool reports the exact moment its limit resets. After a reset, Wiggleroom says "No new numbers since Nov 12" (the last time it heard from the tool) or "No new numbers since the reset" instead of guessing 0%, and it never shows a reset time that has already passed. Percentages round up, so Wiggleroom never shows less than you've used.
 - **Plans without a 5-hour limit** show only the weekly row.
 - **Signed in with an API key** (not a Claude or ChatGPT plan)? The tool doesn't report plan limits then, so Wiggleroom says so instead of showing 0%.
 - **Widget:** right-click it and choose **Edit Widget** to pick the **Tool**: Claude Code, Codex, Grok or All tools. The small size shows one weekly limit (with All tools, the tool with the highest weekly percent); the medium size shows both limits of one tool, or one weekly row per tool (up to three).
@@ -82,7 +82,7 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-two-numbers-dark.png">
-  <img src="docs/images/menu-bar-two-numbers-light.png" width="236" alt="The menu bar with Wiggleroom showing two numbers, 28% and 61%, with its squiggle between them.">
+  <img src="docs/images/menu-bar-two-numbers-light.png" width="276" alt="The menu bar with Wiggleroom showing two numbers, 28% and 61%, with its squiggle between them.">
 </picture>
 
 ## Uninstall

@@ -51,7 +51,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeWindow<V: View>(title: String, root: V) -> NSWindow {
-        WindowFactory.makeWindow(title: title, root: root)
+        let w = WindowFactory.makeWindow(title: title, root: root)
+        // With VoiceOver on, the keyboard focus may follow VoiceOver's cursor (0.3.1).
+        (w as? QuietFocusWindow)?.voiceOver = { NSWorkspace.shared.isVoiceOverEnabled }
+        return w
     }
 
     /// Nothing takes the keyboard focus as a window opens (0.3.1): the window forgets any key

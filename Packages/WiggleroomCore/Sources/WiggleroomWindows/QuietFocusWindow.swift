@@ -23,6 +23,11 @@ public final class QuietFocusWindow: NSWindow {
     /// The clock. The tests put their own here.
     public var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
+    /// Whether VoiceOver is on. With VoiceOver, the keyboard focus may follow VoiceOver's
+    /// cursor, which sends the window no key press, so the window lets the focus move then.
+    /// The app gives the window the system's answer (`AppDelegate`); the tests give their own.
+    public var voiceOver: () -> Bool = { false }
+
     private var lastInput: (type: NSEvent.EventType, time: TimeInterval)?
     /// True while the window is handling an event it was sent.
     private var handling = false
@@ -73,9 +78,9 @@ public final class QuietFocusWindow: NSWindow {
     }
 
     /// Taking the focus off (nil, or the window itself) is always allowed. Giving it to a
-    /// control needs a recent key press or click in this window.
+    /// control needs a recent key press or click in this window, or VoiceOver being on.
     public override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
-        guard let responder, responder !== self else { return super.makeFirstResponder(responder) }
+        guard let responder, responder !== self, !voiceOver() else { return super.makeFirstResponder(responder) }
         guard Self.mayGiveFocus(lastInput?.type, age: lastInput.map { uptime() - $0.time } ?? 0) else { return false }
         return super.makeFirstResponder(responder)
     }

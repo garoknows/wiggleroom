@@ -280,6 +280,14 @@ extension MenuBarChoice {
         }
     }
 
+    /// Settings > Menu bar: the note about the keys. Tab only stops on tools that have a
+    /// number to show (0.3.1), so the note says so instead of promising a switch whenever two
+    /// tools are connected.
+    public static func keysNote(two: Bool) -> String {
+        two ? "The squiggle sits between the two numbers. In the menu bar's list, Tab or the arrow keys switch the left number between the tools that have numbers, and Option-Tab switches the right one."
+            : "In the menu bar's list, Tab or the arrow keys switch between the tools that have numbers right away."
+    }
+
     /// The marks' help tag: what the Tab key does in the popover.
     public static func tabHelp(two: Bool) -> String {
         two ? "Tab or the arrow keys switch the left number. Option-Tab switches the right one."

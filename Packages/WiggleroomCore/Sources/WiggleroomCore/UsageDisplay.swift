@@ -152,7 +152,7 @@ public enum UsageFormatter {
                 // A reset time that has passed is never shown (0.3.1): it reads like something
                 // still to come. The row says since when there have been no new numbers.
                 reset = .passed(r)
-                text = "No new numbers since " + since(updatedAt, context: context)
+                text = "No new numbers since " + since(updatedAt, reset: r, context: context)
                 short = text
             }
         } else {
@@ -210,9 +210,21 @@ public enum UsageFormatter {
     }
 
     /// When the last numbers were read, for "No new numbers since …": the time when that was
-    /// today ("2:41 PM"), otherwise just the day ("yesterday", "Mon", "Nov 12").
-    static func since(_ date: Date, context: DisplayContext) -> String {
-        asOfDay(date, context: context) ?? format(date, pattern: timePattern(context.clock), context: context)
+    /// today ("2:41 PM"), otherwise just the day ("yesterday", "Mon", "Nov 12"), with the year
+    /// when it isn't this year ("Nov 12, 2025").
+    ///
+    /// `date` is when the snapshot was last written and `reset` the limit's reset that has
+    /// passed. Claude Code drops a limit once it resets, and Wiggleroom keeps that limit's last
+    /// numbers while newer replies arrive for the other limits (`SnapshotPolicy.merge`). The
+    /// snapshot's time is then later than the reset: it is not when this limit was read, and
+    /// that moment isn't kept. So the row says "the reset", without a time.
+    static func since(_ date: Date, reset: Date, context: DisplayContext) -> String {
+        guard date < reset else { return "the reset" }
+        let cal = context.calendar
+        if cal.component(.year, from: date) != cal.component(.year, from: context.now) {
+            return format(date, pattern: "MMM d, yyyy", context: context)
+        }
+        return asOfDay(date, context: context) ?? format(date, pattern: timePattern(context.clock), context: context)
     }
 
     static func timePattern(_ clock: ClockStyle) -> String { clock == .twelveHour ? "h:mm a" : "HH:mm" }

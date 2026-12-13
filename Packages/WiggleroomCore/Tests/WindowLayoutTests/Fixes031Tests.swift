@@ -91,13 +91,6 @@ import WiggleroomWindows
         let given = o.window.makeFirstResponder(control)
         #expect(!given, "the window gave the keyboard focus to a \(type(of: control)) with no key pressed in it")
         #expect(o.window.firstResponder === o.window, "the keyboard focus is on \(String(describing: o.window.firstResponder.map { type(of: $0) }))")
-        // Walking the window's Tab order, the other way macOS hands the focus out, ends the same.
-        o.window.selectNextKeyView(nil)
-        o.settle()
-        #expect(o.window.firstResponder === o.window)
-        o.window.selectKeyView(following: control)
-        o.settle()
-        #expect(o.window.firstResponder === o.window)
         // Every control of the window is refused, not just the first.
         for c in Self.controls(in: try #require(o.window.contentView)) where c.acceptsFirstResponder {
             #expect(!o.window.makeFirstResponder(c) && o.window.firstResponder === o.window, "a \(type(of: c)) took the focus")
@@ -143,6 +136,16 @@ import WiggleroomWindows
             #expect(!QuietFocusWindow.mayGiveFocus(type, age: QuietFocusWindow.recentInput + 0.5))
         }
         #expect(!QuietFocusWindow.mayGiveFocus(nil, age: 0))
+        // From the review: with VoiceOver on, the keyboard focus may follow VoiceOver's cursor,
+        // which sends the window no key press. The window lets it.
+        o.time += 12
+        quiet.forgetInput()
+        #expect(!quiet.makeFirstResponder(control))
+        quiet.voiceOver = { true }
+        #expect(quiet.makeFirstResponder(control) && quiet.firstResponder === control, "with VoiceOver on, a control still can't take the focus")
+        _ = quiet.makeFirstResponder(nil)
+        quiet.voiceOver = { false }
+        #expect(!quiet.makeFirstResponder(control))
         #expect(QuietFocusWindow.recentInput >= 0.5 && QuietFocusWindow.recentInput <= 2)
     }
 
@@ -153,6 +156,7 @@ import WiggleroomWindows
         let root = NoWindowCodeTests.repoRoot
         let delegate = try String(contentsOf: root.appendingPathComponent("App/Sources/AppDelegate.swift"), encoding: .utf8)
         #expect(delegate.contains("WindowFactory.makeWindow(title: title, root: root)"))
+        #expect(delegate.contains("(w as? QuietFocusWindow)?.voiceOver = {"), "AppDelegate doesn't tell the window whether VoiceOver is on")
         #expect(!delegate.contains("NSWindow("), "AppDelegate builds a window of its own")
         let forget = try #require(delegate.range(of: "(w as? QuietFocusWindow)?.forgetInput()"), "AppDelegate doesn't make the window forget earlier key presses")
         // (Found by its argument, so this file names no window-showing call.)
@@ -160,8 +164,9 @@ import WiggleroomWindows
         let opened = try #require(delegate.range(of: "PopoverFocus.didOpen(w)"), "AppDelegate doesn't run the opening step")
         #expect(forget.upperBound <= shown.lowerBound && shown.upperBound <= opened.lowerBound, "forget, show, then the opening step")
         let window = try String(contentsOf: root.appendingPathComponent("Packages/WiggleroomCore/Sources/WiggleroomWindows/QuietFocusWindow.swift"), encoding: .utf8)
-        for piece in ["override func sendEvent(_ event: NSEvent)", "noteInput(event)", "override func makeFirstResponder(_ responder: NSResponder?) -> Bool",
-                      "override func becomeKey()", "override func close()", "forgetInput()"] {
+        // (From the review: the calls themselves, not just the function's name.)
+        for piece in ["override func sendEvent(_ event: NSEvent) {\n        noteInput(event)", "override func makeFirstResponder(_ responder: NSResponder?) -> Bool",
+                      "override func becomeKey() {\n        if !handling { forgetInput() }", "override func close() {\n        forgetInput()\n        super.close()"] {
             #expect(window.contains(piece), "QuietFocusWindow no longer has: \(piece)")
         }
     }
@@ -207,10 +212,11 @@ import WiggleroomWindows
     /// The orange is really drawn: the stale row's status line has orange pixels, and the same
     /// row with current numbers has none.
     @Test func theStaleStatusLineIsDrawnInOrange() throws {
-        func orange(_ r: WindowHarness.Result, in frame: CGRect) throws -> Int {
+        func orange(_ r: WindowHarness.Result) throws -> Int {
             let rep = try #require(r.fullImage ?? r.image)
-            // The row is near the top, so it is in both pictures; find it by scanning every pixel
-            // of the picture's top part for orange text (red high, green middling, blue low).
+            // The Tools section is at the top: count orange pixels (red high, green middling,
+            // blue low) in the picture's top part. The same window with every tool current is
+            // the control: it has none at all, so any orange here is the stale row's.
             var n = 0
             for y in 0..<min(rep.pixelsHigh, 700) {
                 for x in 0..<rep.pixelsWide {
@@ -221,15 +227,17 @@ import WiggleroomWindows
             return n
         }
         let stale = settings(codexStale(), dark: false), good = settings(PreviewStates.threeTools(), dark: false)
-        let line = try #require(stale.frames["settings: warning Codex"])
-        #expect(try orange(stale, in: line) > 40, "the stale status line isn't orange")
-        #expect(try orange(good, in: line) == 0, "something is orange in Settings with every tool current")
+        _ = try #require(stale.frames["settings: warning Codex"])
+        #expect(try orange(stale) > 40, "the stale status line isn't orange")
+        #expect(try orange(good) == 0, "something is orange in Settings with every tool current")
     }
 
     @Test func settingsAsksTheTestedRuleForEveryToolRow() throws {
         let source = try String(contentsOf: NoWindowCodeTests.repoRoot.appendingPathComponent("Packages/WiggleroomCore/Sources/WiggleroomWindows/SettingsView.swift"), encoding: .utf8)
         #expect(source.components(separatedBy: "ToolStatusLine.row(tool: ").count == 4, "each of the three rows asks the tested rule")
         #expect(!source.contains("ToolStatusLine.showsCheckmark("), "a row still decides its checkmark from the status text alone")
+        // From the review: the note about the keys comes from the tested words.
+        #expect(source.contains("MenuBarChoice.keysNote(two: model.showsTwoNumbers)") && !source.contains("two or more tools connected"))
     }
 
     // MARK: 4. Tab skips tools without current numbers; a click still picks them

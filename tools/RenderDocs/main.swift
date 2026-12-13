@@ -46,7 +46,8 @@ if args.first == "--iconset", args.count == 2 {
 /// one number, or two numbers with the squiggle between them. Invented numbers.
 @MainActor func menuBarStrip(style: SquiggleStyle, dark: Bool, left: String, right: String?, scale: CGFloat,
                              alignment: MenuBarArt.NumberAlignment = MenuBarArt.oneNumberAlignment) -> NSBitmapImageRep {
-    let size = NSSize(width: 236, height: 24)
+    // Wide enough for the widest item (two numbers at their fixed width) and the whole clock.
+    let size = NSSize(width: 276, height: 24)
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     rep.size = size
@@ -526,6 +527,15 @@ if args.first == "--fixes-031", args.count == 2 {
                 let r = ImageRenderer(content: widget(content, layout, scheme).environment(\.colorScheme, scheme))
                 r.scale = 2
                 write(r.cgImage.map { NSBitmapImageRep(cgImage: $0) }, "widget-\(lname)-codex-stale-\(sname)")
+            }
+            // All tools with three tools, one of them stale: the compact rows.
+            let all = WidgetContent.all([ToolDisplay(tool: .claudeCode, display: PreviewStates.bothLimits),
+                                         ToolDisplay(tool: .codex, display: PreviewStates.codexStale), ToolDisplay(tool: .grok, display: PreviewStates.grok)])
+            let pair = WidgetContent.all([ToolDisplay(tool: .claudeCode, display: PreviewStates.bothLimits), ToolDisplay(tool: .codex, display: PreviewStates.codexStale)])
+            for (name, c) in [("three-tools-codex-stale", all), ("two-tools-codex-stale", pair)] {
+                let r = ImageRenderer(content: widget(c, .medium, scheme).environment(\.colorScheme, scheme))
+                r.scale = 2
+                write(r.cgImage.map { NSBitmapImageRep(cgImage: $0) }, "widget-medium-\(name)-\(sname)")
             }
         }
     }
