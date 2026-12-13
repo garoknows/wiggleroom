@@ -47,7 +47,7 @@ W=Packages/WiggleroomCore/Sources/WiggleroomWindows
 WANT_CALLS=$(printf '%s\n' \
   "$W/SetupView.swift: Button(\"Connect to Claude Code\") { model.connect() }.buttonStyle(.borderedProminent).layoutProbe(\"setup: Connect button\")" \
   "$W/SettingsView.swift: model.connect()" \
-  "$W/SettingsView.swift: Button(\"Disconnect\") { model.disconnect() }" \
+  "$W/SettingsView.swift: Button(UIText.disconnect) { model.disconnect(); report() }" \
   "App/Sources/AppModel.swift: report(connectionHelper.connect())" \
   "App/Sources/AppModel.swift: report(connectionHelper.disconnect())" \
   "App/Sources/AppModel.swift: switch connectionHelper.disconnect() {" \
