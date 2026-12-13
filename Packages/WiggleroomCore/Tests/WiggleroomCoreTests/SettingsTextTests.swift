@@ -49,17 +49,20 @@ import Testing
         let refusal = ClaudeSettingsEditor.Refusal.unreadableFile("zz-invented-reason")
         r = ToolStatusLine.claudeCode(.unreadable(refusal), elsewhere: false)
         #expect(r.status == refusal.message && !r.status.isEmpty && r.note == nil)
-        #expect(ToolStatusLine.claudeCodeWaiting == "No numbers from Claude Code yet. They arrive with your next Claude Code reply.")
     }
 
     /// The green checkmark goes in front of plain "Connected" and nothing else: not a tool
-    /// that is waiting, not watched, missing, or connected to a moved copy.
+    /// that is waiting, not watched, missing, or connected to a moved copy. (Changed in 0.3.1:
+    /// the rule is now `ToolStatusLine.row`, which also needs current numbers; see StaleNumbersTests.)
     @Test func onlyPlainConnectedGetsTheCheckmark() {
-        #expect(ToolStatusLine.showsCheckmark(status: "Connected"))
+        let now = date(2027, 1, 14, 14, 45, tz: vegas)
+        let numbers = UsageFormatter.display(UsageSnapshot(updatedAt: now.addingTimeInterval(-120), limits: [
+            LimitWindow(id: "seven_day", usedPercent: 41, resetsAt: now.addingTimeInterval(86400))]), context: DisplayContext(now: now, timeZone: TimeZone(identifier: vegas)!, clock: .twelveHour))
+        #expect(ToolStatusLine.row(tool: .codex, status: "Connected", display: numbers).checkmark)
         for status in ["Not connected", "Connected, but not watching. Click Check Again.", "Connected, but to a copy of Wiggleroom in another place. Click Update Connection.",
                        CodexStatusText.notFound, CodexStatusText.waiting, CodexStatusText.noPlanLimits, CodexStatusText.formatChanged,
                        GrokStatusText.notFound, GrokStatusText.waiting, GrokStatusText.noPlanLimits, GrokStatusText.formatChanged, "", "connected"] {
-            #expect(!ToolStatusLine.showsCheckmark(status: status), "\(status) gets a checkmark")
+            #expect(!ToolStatusLine.row(tool: .codex, status: status, display: numbers).checkmark, "\(status) gets a checkmark")
         }
     }
 

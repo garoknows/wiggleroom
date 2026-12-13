@@ -8,7 +8,7 @@ import WiggleroomUI
 @MainActor
 public enum WindowFactory {
     public static func makeWindow<V: View>(title: String, root: V) -> NSWindow {
-        let w = NSWindow(contentViewController: NSHostingController(rootView: root))
+        let w = QuietFocusWindow(contentViewController: NSHostingController(rootView: root))
         w.title = title
         w.styleMask = [.titled, .closable, .miniaturizable]
         w.isReleasedWhenClosed = false

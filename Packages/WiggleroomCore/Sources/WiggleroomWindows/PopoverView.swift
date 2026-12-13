@@ -76,7 +76,7 @@ public struct PopoverCards<Model: WindowModel>: View {
             // keyboard keeps the focus where it is, so the next key press still works.
             if PopoverFocus.isPointer(PopoverFocus.currentEvent()), !PopoverFocus.giveBack(in: anchor.window) { markFocus = nil }
         }, focus: $markFocus)
-        picker.tabHelp = MenuBarChoice.tabHelp(two: model.menuBarSetup.showsTwo, connected: model.connectedTools)
+        picker.tabHelp = MenuBarChoice.tabHelp(setup: model.menuBarSetup, offersHighest: model.popoverPlan.showsPicker, connected: model.connectedTools, tools: model.toolDisplays)
         return picker
     }
 

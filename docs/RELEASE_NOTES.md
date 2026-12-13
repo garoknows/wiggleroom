@@ -1,6 +1,16 @@
-# Wiggleroom 0.3.0
+# Wiggleroom 0.3.1
 
 **Grok joins Claude Code and Codex, and the menu bar shows the tool you pick.**
+
+0.3.1 replaces the 0.3.0 pre-release. It fixes five things found when 0.3.0 was checked on a real Mac:
+
+- **Settings no longer opens with a focus ring on a button.** With "Keyboard navigation" on, Claude Code's Disconnect button had the keyboard focus as the window opened, so Space or Return would have pressed it. Now nothing has the focus until you press a key or click in the window.
+- **A reset time that has passed is never shown.** A tool that hasn't reported since its limit reset used to read "Reset" with an old date. It now reads "No new numbers since Nov 12".
+- **Settings and the menu bar's list agree.** A tool without current numbers no longer has a green checkmark in Settings > Tools. Its row says the same as the list, in orange.
+- **Tab skips tools without current numbers,** the way it skips tools that aren't connected. A click on a tool's row still picks it.
+- **The menu bar item keeps its width.** It is sized for the widest value, with digits of one width, so the icons beside it don't jump as you switch tools. The width changes only between one number and two.
+
+Everything below is new since 0.2.3.
 
 - **Grok:** connect it in Settings > Tools. Wiggleroom shows your Grok plan's weekly limit, the one Grok Bot, Grok Build and the Grok apps share, in the widgets, the menu bar and alerts.
   - The numbers come from one small usage file the Grok Bot app keeps on your Mac. Wiggleroom reads only your weekly percent, its reset time and the time of the reading. No sign-in, no grok.com, no network.
@@ -28,7 +38,8 @@ Wiggleroom has been tested automatically but not yet on many Macs. Please report
 
 ## Changelog
 
-- **0.3.0:** Added Grok (from Grok Bot's usage file on your Mac), picking the menu bar's tool from the popover or with the Tab key, two numbers in the menu bar, the rule that a picked tool never shows another tool's percent, Grok in the widgets, a three-tool All tools view, the squiggle icon, and the updates line and Support Wiggleroom link in Settings.
+- **0.3.1:** Replaces the 0.3.0 pre-release. Nothing takes the keyboard focus when Settings opens, a reset time that has passed is never shown ("No new numbers since …"), Settings shows a tool's state the way the menu bar's list does, Tab skips tools without current numbers, and the menu bar item keeps one width per mode.
+- **0.3.0 (pre-release only, replaced by 0.3.1):** Added Grok (from Grok Bot's usage file on your Mac), picking the menu bar's tool from the popover or with the Tab key, two numbers in the menu bar, the rule that a picked tool never shows another tool's percent, Grok in the widgets, a three-tool All tools view, the squiggle icon, and the updates line and Support Wiggleroom link in Settings.
 - **0.2.3:** The medium widget's All tools view shows an honest "As of" for each tool, like the popover, so an unused tool no longer turns it amber.
 - **0.2.2:** Replaces the 0.2.1 pre-release. No C or X tag next to the menu bar percent, an honest "As of" for each tool in the popover, and every tool's watcher in Settings' Status section.
 - **0.2.1 (pre-release only, replaced by 0.2.2):** A compact popover when you use both tools, the menu bar's tool always first in it, a footer that names every tool, and dates for resets a week away on today's weekday.

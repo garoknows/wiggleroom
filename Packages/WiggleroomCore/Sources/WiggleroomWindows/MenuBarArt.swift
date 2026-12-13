@@ -64,6 +64,78 @@ public enum MenuBarArt {
         return image
     }
 
+    // MARK: The menu bar item at a fixed width (0.3.1)
+    //
+    // Until 0.3.1 the item was as wide as its text, so it changed width as Tab went through
+    // the tools ("47%", "100%", "–"), and the icons beside it and the popover's arrow jumped.
+    // Now the whole item is one picture whose width depends only on the mode: one number or
+    // two. Each number has room for the widest value, "100%", in digits of one width.
+
+    /// The menu bar's font with digits of one width, so "11%" and "88%" take the same room.
+    public static var digitFont: NSFont { NSFont.monospacedDigitSystemFont(ofSize: font.pointSize, weight: .regular) }
+
+    /// The width of a number drawn in the item.
+    public static func numberWidth(_ text: String) -> CGFloat {
+        NSAttributedString(string: text, attributes: [.font: digitFont]).size().width.rounded(.up)
+    }
+
+    /// The room every number gets: the widest value's width.
+    public static var slotWidth: CGFloat { numberWidth("100%") }
+
+    /// Where a number sits in its room.
+    public enum NumberAlignment: Sendable { case leading, center, trailing }
+
+    /// One number: against the right end of its room, so the percent sign and the item's right
+    /// edge never move and only the digits grow toward the squiggle.
+    public static let oneNumberAlignment = NumberAlignment.trailing
+
+    /// The item's size for a mode. Nothing else changes it: not the value, not a dash.
+    public static func itemSize(two: Bool, style: SquiggleStyle = .chosen) -> NSSize {
+        let squiggle = squiggleWidth(style: style)
+        let width = two ? slotWidth + gap + squiggle + gap + slotWidth : (squiggle + 1) + gap + slotWidth
+        return NSSize(width: width, height: height)
+    }
+
+    /// The whole menu bar item as one template picture.
+    /// - One number (`right` nil): the squiggle, then the number in its room.
+    /// - Two numbers: the left number, the squiggle, the right number. Each number sits against
+    ///   the squiggle, so the pair stays centered on it and the squiggle never moves.
+    /// - No number yet (`left` empty): the squiggle alone, in the middle of the same width.
+    public static func item(left: String, right: String?, style: SquiggleStyle = .chosen, alignment: NumberAlignment = oneNumberAlignment) -> NSImage {
+        let size = itemSize(two: right != nil, style: style)
+        let squiggle = squiggleWidth(style: style), slot = slotWidth, gap = gap
+        // Everything the drawing needs is worked out here: the drawing itself may run later.
+        let digits = digitFont
+        let leftWidth = numberWidth(left), rightWidth = right.map(numberWidth) ?? 0
+        let image = NSImage(size: size, flipped: true) { rect in
+            let attributes: [NSAttributedString.Key: Any] = [.font: digits, .foregroundColor: NSColor.black]
+            // The digits' cap height is centered on the picture, like the squiggle.
+            let y = rect.midY - (digits.ascender - digits.capHeight / 2)
+            func number(_ text: String, width: CGFloat, from start: CGFloat, _ alignment: NumberAlignment) {
+                let x: CGFloat
+                switch alignment {
+                case .leading: x = start
+                case .center: x = start + ((slot - width) / 2).rounded()
+                case .trailing: x = start + slot - width
+                }
+                NSAttributedString(string: text, attributes: attributes).draw(at: NSPoint(x: x, y: y))
+            }
+            if let right {
+                number(left, width: leftWidth, from: 0, .trailing)
+                draw(style: style, in: NSRect(x: slot + gap, y: 0, width: squiggle, height: rect.height))
+                number(right, width: rightWidth, from: slot + gap + squiggle + gap, .leading)
+            } else if left.isEmpty {
+                draw(style: style, in: rect)
+            } else {
+                draw(style: style, in: NSRect(x: 0, y: 0, width: squiggle + 1, height: rect.height))
+                number(left, width: leftWidth, from: squiggle + 1 + gap, alignment)
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     /// Strokes the squiggle, centered in `rect`, in black. The context is flipped (y grows
     /// downward), the way `Squiggle` gives its points.
     static func draw(style: SquiggleStyle, in rect: NSRect) {

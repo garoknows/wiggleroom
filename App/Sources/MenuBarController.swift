@@ -59,7 +59,7 @@ final class MenuBarController {
             let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             i.button?.target = self
             i.button?.action = #selector(toggle)
-            i.button?.imagePosition = .imageLeading
+            i.button?.imagePosition = .imageOnly
             item = i
             updateButton()
         } else if !visible, let i = item {
@@ -74,16 +74,12 @@ final class MenuBarController {
         // One tested function decides everything shown here (MenuBarState): a pick without
         // numbers gets a dash, never another tool's percent. That holds for each side by itself.
         let state = MenuBarState.make(setup: model.menuBarSetup, tools: model.toolDisplays, connected: model.connectedTools)
-        if let right = state.right {
-            // Two numbers: one picture holds the left number, the squiggle and the right number.
-            button.image = MenuBarArt.twoNumbers(left: state.left, right: right)
-            button.imagePosition = .imageOnly
-        } else {
-            // One number: the squiggle, then the number as the button's title.
-            button.image = MenuBarArt.squiggle()
-            button.imagePosition = .imageLeading
-        }
-        button.title = state.title
+        // The whole item is one picture of a fixed width for the mode (0.3.1): one number or
+        // two. It has no title, so its width never follows its text, and the icons beside it
+        // and the popover's arrow hold still as Tab goes through the tools.
+        button.image = MenuBarArt.item(left: state.left, right: state.right)
+        button.imagePosition = .imageOnly
+        button.title = ""
         button.toolTip = state.tooltip
         button.setAccessibilityLabel(state.tooltip)
     }

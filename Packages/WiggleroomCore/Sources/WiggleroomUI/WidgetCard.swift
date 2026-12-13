@@ -191,9 +191,8 @@ struct AllToolsRows: View {
     /// "Codex" as the title, "This week · Resets Monday 1:00 AM" below it.
     static func titled(_ original: LimitRow, _ t: ToolDisplay) -> LimitRow {
         var row = original
-        let window = row.title
+        row.resetText = original.compactResetText
         row.title = t.tool.displayName
-        row.resetText = "\(window) · \(row.resetTextShort.replacingOccurrences(of: "Resets ", with: "resets "))"
         return row
     }
 }

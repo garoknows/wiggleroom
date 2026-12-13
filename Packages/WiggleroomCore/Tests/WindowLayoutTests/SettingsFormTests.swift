@@ -230,8 +230,9 @@ import WiggleroomWindows
         #expect(note.minY >= grok.maxY && note.maxY <= alerts.minY, "the unsigned note isn't in the Tools footer")
         // The words on the rows are the tested ones.
         let source = try Self.source
-        #expect(source.contains("ToolStatusLine.lines(status: model.codexStatusText, asOf: asOf(.codex))"))
-        #expect(source.contains("ToolStatusLine.lines(status: model.grokStatusText, asOf: asOf(.grok))"))
+        // (0.3.1: each row comes from `ToolStatusLine.row`, with the tool's numbers.)
+        #expect(source.contains("ToolStatusLine.row(tool: .codex, status: model.codexStatusText, display: numbers(.codex))"))
+        #expect(source.contains("ToolStatusLine.row(tool: .grok, status: model.grokStatusText, display: numbers(.grok))"))
         #expect(source.contains("ToolStatusLine.claudeCode(model.connection, elsewhere: model.connectedElsewhere)"))
         #expect(!source.contains("\"Status\""))
     }
@@ -279,7 +280,8 @@ import WiggleroomWindows
         }
         let source = try Self.source
         #expect(source.contains("Image(systemName: \"checkmark.circle.fill\")") && source.contains(".foregroundStyle(.green)"))
-        #expect(source.components(separatedBy: "ToolStatusLine.showsCheckmark(status:").count == 4, "each of the three rows asks the tested rule")
+        // (0.3.1: the rule is `ToolStatusLine.row`, which also needs current numbers.)
+        #expect(source.components(separatedBy: "ToolStatusLine.row(tool: ").count == 4, "each of the three rows asks the tested rule")
     }
 
     /// The Tools footer is short (Dec 12): one line saying what Wiggleroom reads, with a Details

@@ -54,8 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WindowFactory.makeWindow(title: title, root: root)
     }
 
+    /// Nothing takes the keyboard focus as a window opens (0.3.1): the window forgets any key
+    /// pressed in it earlier, and whatever macOS still put the focus on is taken off again.
     private func present(_ w: NSWindow?) {
         NSApp.activate(ignoringOtherApps: true)
+        (w as? QuietFocusWindow)?.forgetInput()
         w?.makeKeyAndOrderFront(nil)
+        PopoverFocus.didOpen(w)
     }
 }

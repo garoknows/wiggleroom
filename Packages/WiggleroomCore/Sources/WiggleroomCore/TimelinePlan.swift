@@ -6,7 +6,7 @@ public enum TimelinePlan {
     public static let horizon: TimeInterval = Freshness.veryStaleAfter + step
 
     /// Now; every 15 minutes up to just past the 6-hour "very stale" point; one second after each
-    /// reset in that span (so the row switches to "Reset at…"); and each local midnight in that
+    /// reset in that span (so the row switches to "No new numbers since…"); and each local midnight in that
     /// span (so "today" and "tomorrow" stay right). Sorted, no duplicates.
     public static func dates(for snapshot: UsageSnapshot?, now: Date, timeZone: TimeZone = .autoupdatingCurrent) -> [Date] {
         var out: [Date] = [now]

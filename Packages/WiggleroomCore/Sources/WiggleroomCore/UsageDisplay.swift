@@ -64,7 +64,8 @@ public enum UsageLevel: Sendable, Equatable {
 public struct LimitRow: Sendable, Equatable, Identifiable {
     public enum ResetState: Sendable, Equatable {
         case upcoming(Date)
-        /// The reset time has passed and no fresh numbers arrived yet.
+        /// The reset time has passed and no fresh numbers arrived yet. The time is kept for
+        /// the widget's timeline, and is never shown.
         case passed(Date)
         case unknown
     }
@@ -82,6 +83,11 @@ public struct LimitRow: Sendable, Equatable, Identifiable {
     public var outOfRange: Bool
 
     public var isSession: Bool { id == LimitKind.session }
+
+    /// The line under a tool's name in the compact rows: "This week · resets Mon 1:00 AM".
+    public var compactResetText: String {
+        "\(title) · \(resetTextShort.replacingOccurrences(of: "Resets ", with: "resets "))"
+    }
 }
 
 /// The whole card: rows plus the "As of" line.
@@ -102,7 +108,7 @@ public struct UsageDisplay: Sendable, Equatable {
 
 public enum UsageFormatter {
     public static func display(_ snapshot: UsageSnapshot, context: DisplayContext) -> UsageDisplay {
-        let rows = snapshot.limits.map { row($0, context: context) }
+        let rows = snapshot.limits.map { row($0, updatedAt: snapshot.updatedAt, context: context) }
         let time = asOf(snapshot.updatedAt, context: context)
         return UsageDisplay(rows: rows, updatedAt: snapshot.updatedAt,
                             asOfText: "As of " + time, asOfTime: time, asOfDay: asOfDay(snapshot.updatedAt, context: context),
@@ -132,7 +138,8 @@ public enum UsageFormatter {
         return (r >= 100 && p < 100) ? 99 : max(0, r)
     }
 
-    static func row(_ l: LimitWindow, context: DisplayContext) -> LimitRow {
+    /// `updatedAt` is when the numbers were read.
+    static func row(_ l: LimitWindow, updatedAt: Date, context: DisplayContext) -> LimitRow {
         let reset: LimitRow.ResetState
         let text: String
         let short: String
@@ -142,9 +149,11 @@ public enum UsageFormatter {
                 text = "Resets " + moment(r, context: context, short: false)
                 short = "Resets " + moment(r, context: context, short: true)
             } else {
+                // A reset time that has passed is never shown (0.3.1): it reads like something
+                // still to come. The row says since when there have been no new numbers.
                 reset = .passed(r)
-                text = "Reset " + pastMoment(r, context: context) + ", waiting for new numbers"
-                short = "Reset " + pastMoment(r, context: context)
+                text = "No new numbers since " + since(updatedAt, context: context)
+                short = text
             }
         } else {
             reset = .unknown
@@ -200,12 +209,10 @@ public enum UsageFormatter {
         }
     }
 
-    /// For a reset that has passed: "at 1:00 AM" today, otherwise "Monday 1:00 AM".
-    static func pastMoment(_ date: Date, context: DisplayContext) -> String {
-        let cal = context.calendar
-        let time = format(date, pattern: timePattern(context.clock), context: context)
-        if cal.isDate(date, inSameDayAs: context.now) { return "at \(time)" }
-        return moment(date, context: context, short: false)
+    /// When the last numbers were read, for "No new numbers since …": the time when that was
+    /// today ("2:41 PM"), otherwise just the day ("yesterday", "Mon", "Nov 12").
+    static func since(_ date: Date, context: DisplayContext) -> String {
+        asOfDay(date, context: context) ?? format(date, pattern: timePattern(context.clock), context: context)
     }
 
     static func timePattern(_ clock: ClockStyle) -> String { clock == .twelveHour ? "h:mm a" : "HH:mm" }

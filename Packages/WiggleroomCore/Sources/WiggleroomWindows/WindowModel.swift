@@ -109,12 +109,13 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
     }
 
     /// One press of Tab (or an arrow key) in the popover: moves that side's pick to the next
-    /// choice and saves it. Returns what VoiceOver should say, or nil when nothing changed
-    /// (one connected tool, or no right side).
+    /// choice that has a number to show, and saves it. Returns what VoiceOver should say, or
+    /// nil when nothing changed (nowhere else to go, or no right side).
     @discardableResult
     public func stepMenuBar(side: MenuBarSide, forward: Bool) -> String? {
         let offersHighest = popoverPlan.showsPicker
-        guard let next = MenuBarCycle.step(menuBarSetup, side: side, forward: forward, offersHighest: offersHighest, connected: connectedTools) else { return nil }
+        // Tab only stops where there is a number to show (0.3.1).
+        guard let next = MenuBarCycle.step(menuBarSetup, side: side, forward: forward, offersHighest: offersHighest, connected: connectedTools, tools: toolDisplays) else { return nil }
         menuBarSetup = next
         return MenuBarAnnouncement.text(setup: next, side: side, tools: toolDisplays, connected: connectedTools)
     }

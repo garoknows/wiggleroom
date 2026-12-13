@@ -55,9 +55,10 @@ public struct SettingsView<Model: WindowModel>: View {
 // MARK: The sections
 
 extension SettingsView {
-    func asOf(_ tool: Tool) -> String? {
-        if tool == .claudeCode { return model.display?.asOfText }
-        return model.toolDisplays.first { $0.tool == tool }?.display.asOfText
+    /// A tool's numbers, or nil when it has none.
+    func numbers(_ tool: Tool) -> UsageDisplay? {
+        if tool == .claudeCode { return model.display }
+        return model.toolDisplays.first { $0.tool == tool }?.display
     }
 
     /// Claude Code's settings file can't be read, or it points at a copy of Wiggleroom somewhere
@@ -70,12 +71,13 @@ extension SettingsView {
     /// Each tool: its name, a status line ("Connected · As of 2:41 PM") and its button.
     @ViewBuilder var tools: some View {
         Section {
+            // Each row shows the same state as the popover (0.3.1): the green checkmark only
+            // with current numbers, and the popover's words in orange without them.
             let claude = ToolStatusLine.claudeCode(model.connection, elsewhere: model.connectedElsewhere)
-            let waiting = model.isConnected && model.display == nil ? ToolStatusLine.claudeCodeWaiting : nil
-            SettingsRow("Claude Code", probe: "Claude Code",
-                        captions: ToolStatusLine.lines(status: claude.status, asOf: asOf(.claudeCode),
-                                                       notes: [claude.note, waiting, model.lastMessage].compactMap { $0 }),
-                        selectable: true, warning: claudeNeedsAttention, checkmark: ToolStatusLine.showsCheckmark(status: claude.status)) {
+            let claudeRow = ToolStatusLine.row(tool: .claudeCode, status: claude.status, display: numbers(.claudeCode),
+                                               notes: [claude.note, model.lastMessage].compactMap { $0 }, needsAttention: claudeNeedsAttention)
+            SettingsRow("Claude Code", probe: "Claude Code", captions: claudeRow.lines,
+                        selectable: true, warning: claudeRow.warning, checkmark: claudeRow.checkmark) {
                 if model.isConnected && !model.connectedElsewhere {
                     SettingsButton("Disconnect…", section: "tools", row: "Claude Code") { confirmDisconnect = true }
                 } else {
@@ -85,8 +87,8 @@ extension SettingsView {
                 }
             }
             .layoutProbe("settings: Claude Code row")
-            SettingsRow("Codex", probe: "Codex", captions: ToolStatusLine.lines(status: model.codexStatusText, asOf: asOf(.codex)),
-                        checkmark: ToolStatusLine.showsCheckmark(status: model.codexStatusText)) {
+            let codexRow = ToolStatusLine.row(tool: .codex, status: model.codexStatusText, display: numbers(.codex))
+            SettingsRow("Codex", probe: "Codex", captions: codexRow.lines, warning: codexRow.warning, checkmark: codexRow.checkmark) {
                 if model.codexConnected {
                     // The row's words say "Click Check Again" when the watcher stopped: give it that button.
                     if model.codexStatusText.contains("Check Again") {
@@ -100,8 +102,8 @@ extension SettingsView {
                 }
             }
             .layoutProbe("settings: Codex row")
-            SettingsRow("Grok", probe: "Grok", captions: ToolStatusLine.lines(status: model.grokStatusText, asOf: asOf(.grok)),
-                        checkmark: ToolStatusLine.showsCheckmark(status: model.grokStatusText)) {
+            let grokRow = ToolStatusLine.row(tool: .grok, status: model.grokStatusText, display: numbers(.grok))
+            SettingsRow("Grok", probe: "Grok", captions: grokRow.lines, warning: grokRow.warning, checkmark: grokRow.checkmark) {
                 if model.grokConnected {
                     if model.grokStatusText.contains("Check Again") {
                         SettingsButton("Check Again", section: "tools", row: "Grok") { model.checkGrokAgain() }.help(PopoverKeys.checkAgainHelp).layoutProbe("settings: Grok check again")

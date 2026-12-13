@@ -105,6 +105,34 @@ public enum MenuBarCycle {
         (offersHighest ? [MenuBarChoice.highest] : []) + Tool.allCases.filter(connected.contains).map(MenuBarChoice.tool)
     }
 
+    /// The stops the Tab key makes (0.3.1): the same fixed order, without any choice that would
+    /// show a dash. `tools` are the tools that have numbers. A connected tool that is waiting
+    /// for its first numbers, or whose numbers are older than its last reset, is left out, the
+    /// same way a tool that isn't connected is. So is "Highest of my tools" when no tool has a
+    /// number to show.
+    public static func choices(offersHighest: Bool, connected: [Tool], tools: [ToolDisplay]) -> [MenuBarChoice] {
+        choices(offersHighest: offersHighest, connected: connected).filter { choice in
+            MenuBarState.make(choice: choice, tools: tools, connected: connected).tool != nil
+        }
+    }
+
+    /// One press (0.3.1): like `step(_:side:forward:offersHighest:connected:)`, but it only
+    /// stops on choices that have a number to show. A pick that sits on a tool without current
+    /// numbers (a click can still put it there) moves on to its neighbor. Nil when there is
+    /// nowhere else to go.
+    public static func step(_ setup: MenuBarSetup, side: MenuBarSide, forward: Bool, offersHighest: Bool, connected: [Tool], tools: [ToolDisplay]) -> MenuBarSetup? {
+        guard Set(connected).count >= 2, let current = setup.choice(side) else { return nil }
+        let other = side == .left ? setup.right : setup.left
+        let allowed = choices(offersHighest: offersHighest, connected: connected, tools: tools).filter { $0 != other }
+        let order = MenuBarChoice.allCases
+        guard let start = order.firstIndex(of: current) else { return nil }
+        for offset in 1..<order.count {
+            let candidate = order[((start + (forward ? offset : -offset)) % order.count + order.count) % order.count]
+            if allowed.contains(candidate) { return setup.picking(candidate, side: side) }
+        }
+        return nil
+    }
+
     /// One press: the next choice for `side` (the one before it when `forward` is false),
     /// wrapping around and skipping whatever the other side shows. Nil when there is nowhere to
     /// go: fewer than two connected tools, or no right side to change.
@@ -225,6 +253,14 @@ extension MenuBarChoice {
     /// The marks' help tag about Tab, or nil where Tab does nothing (fewer than two connected tools).
     public static func tabHelp(two: Bool, connected: [Tool]) -> String? {
         Set(connected).count >= 2 ? tabHelp(two: two) : nil
+    }
+
+    /// The marks' help tag about Tab (0.3.1), or nil where a press would change nothing: Tab
+    /// skips tools without current numbers, so there may be nowhere to go even with two or
+    /// more tools connected.
+    public static func tabHelp(setup: MenuBarSetup, offersHighest: Bool, connected: [Tool], tools: [ToolDisplay]) -> String? {
+        let moves = MenuBarCycle.step(setup, side: .left, forward: true, offersHighest: offersHighest, connected: connected, tools: tools) != nil
+        return moves ? tabHelp(two: setup.showsTwo) : nil
     }
 
     /// What VoiceOver says for a mark in the popover, with one number or two.

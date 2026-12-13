@@ -154,6 +154,19 @@ public struct ToolDisplay: Equatable, Sendable, Identifiable {
         return p.usedPercent
     }
 
+    /// True when the menu bar would show a percent for this tool (0.3.1): its weekly limit (or
+    /// its first one) has numbers, and that limit hasn't reset since they were read. Old numbers
+    /// whose limit has not reset still count: the percent is still true.
+    public var hasCurrentNumbers: Bool { display.primary?.percent != nil }
+
+    /// "No new numbers since Nov 12" when the tool's numbers are older than its last reset;
+    /// nil when it has current numbers, or none at all. The popover's row and Settings' status
+    /// line both show these words.
+    public var staleNote: String? {
+        guard let row = display.primary, row.percent == nil, case .passed = row.reset else { return nil }
+        return row.resetText
+    }
+
     /// Closest to a limit first; ties keep the usual order (Claude Code, then Codex).
     public static func closestFirst(_ tools: [ToolDisplay]) -> [ToolDisplay] {
         tools.enumerated().sorted { a, b in

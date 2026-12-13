@@ -3,7 +3,7 @@ import Foundation
 /// Rules for combining and trusting snapshots. Pure functions, so every rule is tested.
 public enum SnapshotPolicy {
     /// How long a limit whose reset has passed is kept, so the widget can say
-    /// "Reset at 1:00 AM, waiting for new numbers" instead of guessing.
+    /// "No new numbers since 12:50 AM" instead of guessing.
     public static let keepPassedFor: TimeInterval = 7 * 24 * 3600
 
     /// Combines what is already on disk with a new update.

@@ -33,7 +33,7 @@ public final class PreviewWindowModel: WindowModel {
     @Published public var grokDisplay: UsageDisplay?
     @Published public var grokWatching = true
     public var setupDone = false
-    public let version = "0.3.0 (7)"
+    public let version = "0.3.1 (8)"
 
     public init(connection: ClaudeSettingsEditor.Status = .notConnected(hasOtherStatusLine: false),
                 lastMessage: String? = nil, canShareWithWidget: Bool = true,
@@ -127,6 +127,15 @@ public enum PreviewStates {
         var s = codexUsage
         s.updatedAt = now.addingTimeInterval(-70 * 60)
         return UsageFormatter.display(s, context: context)
+    }
+
+    /// Invented Codex numbers last read 33 days ago: its weekly limit has reset since, so it
+    /// has no current numbers (0.3.1). Read Dec 12, weekly reset Dec 19; "now" is Jan 14.
+    public static var codexStale: UsageDisplay {
+        let read = now.addingTimeInterval(-33 * 86400 - 5 * 3600)
+        return UsageFormatter.display(UsageSnapshot(updatedAt: read, limits: [
+            LimitWindow(id: LimitKind.weekly, usedPercent: 64, resetsAt: read.addingTimeInterval(7 * 86400), label: "This week", windowMinutes: 10080),
+        ]), context: context)
     }
 
     /// Invented Codex numbers with the 5-hour limit at 82% (amber), so the compact popover adds its row.

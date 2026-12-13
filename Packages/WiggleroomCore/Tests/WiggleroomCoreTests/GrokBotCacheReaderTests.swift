@@ -363,7 +363,7 @@ import Testing
         #expect(read(h2).status == .ok)
     }
 
-    /// A reset that already passed is kept: the row then says "Reset …, waiting for new numbers".
+    /// A reset that already passed is kept: the row then says "No new numbers since …" (0.3.1).
     @Test func aResetThatAlreadyPassedShowsWaitingNotAPercent() throws {
         let h = GrokHome()
         h.blob(Self.usageName, Self.cache(readAt: now.addingTimeInterval(-3 * 3600), percent: "91", reset: Self.ms(now.addingTimeInterval(-3600))))

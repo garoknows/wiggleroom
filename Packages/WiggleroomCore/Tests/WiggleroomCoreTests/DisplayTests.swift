@@ -120,14 +120,16 @@ import Testing
         let s = UsageSnapshot(updatedAt: reset.addingTimeInterval(-600),
                               limits: [LimitWindow(id: "five_hour", usedPercent: 88, resetsAt: reset)])
         let row = UsageFormatter.display(s, context: ctx(now, vegas)).rows[0]
-        #expect(row.resetText == "Reset at 1:00 AM, waiting for new numbers")
+        // Changed in 0.3.1: a reset time that has passed is never shown. The row says since
+        // when there are no new numbers (read at 12:50 AM, ten minutes before the reset).
+        #expect(row.resetText == "No new numbers since 12:50 AM")
         #expect(row.percent == nil)
         #expect(row.percentText == "Waiting")
         #expect(row.usedPercent == 0)
         #expect(row.level == .normal)
-        // A reset from an earlier day names the day.
+        // A reading from an earlier day names the day.
         let later = UsageFormatter.display(s, context: ctx(now.addingTimeInterval(86400 * 2), vegas)).rows[0]
-        #expect(later.resetText == "Reset Thursday 1:00 AM, waiting for new numbers")
+        #expect(later.resetText == "No new numbers since Thu")
     }
 
     @Test func levelsAndRounding() {

@@ -68,12 +68,8 @@ if args.first == "--iconset", args.count == 2 {
     // Neighbors, so the item is seen at its real size next to ordinary menu bar things.
     var x: CGFloat = 10
     if let wifi = NSImage(systemSymbolName: "wifi", accessibilityDescription: nil) { x += picture(wifi, at: x) + 14 }
-    if let right {
-        x += picture(MenuBarArt.twoNumbers(left: left, right: right, style: style), at: x) + 14
-    } else {
-        x += picture(MenuBarArt.squiggle(style: style), at: x)
-        x += text(" " + left, at: x) + 14
-    }
+    // The item as the app draws it since 0.3.1: one picture of a fixed width per mode.
+    x += picture(MenuBarArt.item(left: left, right: right, style: style), at: x) + 14
     _ = text("Fri Dec 11  9:41 AM", at: x)
     NSGraphicsContext.restoreGraphicsState()
     return rep

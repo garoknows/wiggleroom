@@ -670,7 +670,8 @@ import WiggleroomWindows
     @Test func theAppUsesTheTestedPieces() throws {
         let root = NoWindowCodeTests.repoRoot
         let bar = try String(contentsOf: root.appendingPathComponent("App/Sources/MenuBarController.swift"), encoding: .utf8)
-        for piece in ["MenuBarState.make(setup: model.menuBarSetup", "MenuBarArt.twoNumbers(left: state.left, right: right)", "MenuBarArt.squiggle()",
+        // (0.3.1: the item is one picture of a fixed width, `MenuBarArt.item`.)
+        for piece in ["MenuBarState.make(setup: model.menuBarSetup", "MenuBarArt.item(left: state.left, right: state.right)",
                       "NSEvent.addLocalMonitorForEvents(matching: .keyDown)", "PopoverKeys.action(keyCode: code, characters: characters, modifiers: flags)",
                       "PopoverKeys.perform(action, on: model", "PopoverKeys.announce($0, from: window)", "popover.isShown"] {
             #expect(bar.contains(piece), "MenuBarController no longer has: \(piece)")
