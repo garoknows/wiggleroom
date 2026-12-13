@@ -89,10 +89,14 @@ public enum MenuBarArt {
     /// edge never move and only the digits grow toward the squiggle.
     public static let oneNumberAlignment = NumberAlignment.trailing
 
+    /// The clear space between the squiggle and one number: about the space a menu bar title
+    /// had after its picture, so "100%" doesn't crowd the squiggle.
+    public static let oneNumberGap: CGFloat = 5
+
     /// The item's size for a mode. Nothing else changes it: not the value, not a dash.
     public static func itemSize(two: Bool, style: SquiggleStyle = .chosen) -> NSSize {
         let squiggle = squiggleWidth(style: style)
-        let width = two ? slotWidth + gap + squiggle + gap + slotWidth : (squiggle + 1) + gap + slotWidth
+        let width = two ? slotWidth + gap + squiggle + gap + slotWidth : (squiggle + 1) + oneNumberGap + slotWidth
         return NSSize(width: width, height: height)
     }
 
@@ -103,7 +107,7 @@ public enum MenuBarArt {
     /// - No number yet (`left` empty): the squiggle alone, in the middle of the same width.
     public static func item(left: String, right: String?, style: SquiggleStyle = .chosen, alignment: NumberAlignment = oneNumberAlignment) -> NSImage {
         let size = itemSize(two: right != nil, style: style)
-        let squiggle = squiggleWidth(style: style), slot = slotWidth, gap = gap
+        let squiggle = squiggleWidth(style: style), slot = slotWidth, gap = gap, oneGap = oneNumberGap
         // Everything the drawing needs is worked out here: the drawing itself may run later.
         let digits = digitFont
         let leftWidth = numberWidth(left), rightWidth = right.map(numberWidth) ?? 0
@@ -128,7 +132,7 @@ public enum MenuBarArt {
                 draw(style: style, in: rect)
             } else {
                 draw(style: style, in: NSRect(x: 0, y: 0, width: squiggle + 1, height: rect.height))
-                number(left, width: leftWidth, from: squiggle + 1 + gap, alignment)
+                number(left, width: leftWidth, from: squiggle + 1 + oneGap, alignment)
             }
             return true
         }

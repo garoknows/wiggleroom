@@ -7,6 +7,7 @@
 #        tools/render-docs.sh --popovers-and-settings <folder>  (the popover and Settings states)
 #        tools/render-docs.sh --widgets <folder>   (every widget state, for checking by eye)
 #        tools/render-docs.sh --squiggle-variants <folder>  (the three squiggle variants, menu bar and app icon)
+#        tools/render-docs.sh --fixes-031 <folder>  (what 0.3.1 changed: menu bar widths, stale tools)
 #        tools/render-docs.sh --contact-sheets <folder of PNGs> <folder>  (a render folder on a few big sheets)
 #        tools/render-docs.sh --before-after <before> <after> <folder> [word ...]  (each picture next to its earlier version)
 set -euo pipefail
@@ -36,7 +37,7 @@ if [ "${1:-}" = "--before-after" ]; then
 elif [ "${1:-}" = "--contact-sheets" ]; then
   OUT="$3"; mkdir -p "$OUT"
   "$B/render-docs" "$1" "$2" "$OUT"
-elif [ "${1:-}" = "--windows" ] || [ "${1:-}" = "--popovers" ] || [ "${1:-}" = "--popovers-and-settings" ] || [ "${1:-}" = "--widgets" ] || [ "${1:-}" = "--squiggle-variants" ]; then
+elif [ "${1:-}" = "--windows" ] || [ "${1:-}" = "--popovers" ] || [ "${1:-}" = "--popovers-and-settings" ] || [ "${1:-}" = "--widgets" ] || [ "${1:-}" = "--squiggle-variants" ] || [ "${1:-}" = "--fixes-031" ]; then
   OUT="$2"; mkdir -p "$OUT"
   "$B/render-docs" "$1" "$OUT"
 else

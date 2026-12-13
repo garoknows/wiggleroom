@@ -44,7 +44,8 @@ if args.first == "--iconset", args.count == 2 {
 
 /// A pretend strip of the menu bar's right end with Wiggleroom's item in it: the squiggle and
 /// one number, or two numbers with the squiggle between them. Invented numbers.
-@MainActor func menuBarStrip(style: SquiggleStyle, dark: Bool, left: String, right: String?, scale: CGFloat) -> NSBitmapImageRep {
+@MainActor func menuBarStrip(style: SquiggleStyle, dark: Bool, left: String, right: String?, scale: CGFloat,
+                             alignment: MenuBarArt.NumberAlignment = MenuBarArt.oneNumberAlignment) -> NSBitmapImageRep {
     let size = NSSize(width: 236, height: 24)
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -69,7 +70,7 @@ if args.first == "--iconset", args.count == 2 {
     var x: CGFloat = 10
     if let wifi = NSImage(systemSymbolName: "wifi", accessibilityDescription: nil) { x += picture(wifi, at: x) + 14 }
     // The item as the app draws it since 0.3.1: one picture of a fixed width per mode.
-    x += picture(MenuBarArt.item(left: left, right: right, style: style), at: x) + 14
+    x += picture(MenuBarArt.item(left: left, right: right, style: style, alignment: alignment), at: x) + 14
     _ = text("Fri Dec 11  9:41 AM", at: x)
     NSGraphicsContext.restoreGraphicsState()
     return rep
@@ -448,6 +449,83 @@ if args.first == "--widgets", args.count == 2 {
                     try! data.write(to: dir.appendingPathComponent("widget-\(lname)-\(state)-\(sname).png"))
                     print("wrote widget-\(lname)-\(state)-\(sname).png")
                 }
+            }
+        }
+    }
+    exit(0)
+}
+
+// `render-docs --fixes-031 <folder>` renders what 0.3.1 changed: the menu bar item at every value
+// in both modes (the neighbors must not move from one strip to the next), Settings and the
+// popover with a tool that has no current numbers.
+if args.first == "--fixes-031", args.count == 2 {
+    let dir = URL(fileURLWithPath: args[1], isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    MainActor.assumeIsolated {
+        func write(_ rep: NSBitmapImageRep?, _ name: String) {
+            guard let rep, let data = rep.representation(using: .png, properties: [:]) else { print("FAILED \(name)"); return }
+            try! data.write(to: dir.appendingPathComponent(name + ".png"))
+            print("wrote \(name).png \(rep.pixelsWide)x\(rep.pixelsHigh)")
+        }
+        let dash = MenuBarState.sideDash
+        for (dark, sname) in [(false, "light"), (true, "dark")] {
+            // The menu bar item: one strip per value, stacked, so a neighbor that moved would show.
+            var one: [[(caption: String, image: NSBitmapImageRep, zoom: CGFloat)]] = []
+            for (aname, alignment) in [("trailing (built)", MenuBarArt.NumberAlignment.trailing), ("centered", .center)] {
+                for v in ["0%", "47%", "100%", dash] {
+                    one.append([("one number, \(aname): \(v)", menuBarStrip(style: .chosen, dark: dark, left: v, right: nil, scale: 2, alignment: alignment), 2)])
+                }
+            }
+            one.append([("one number, nothing connected yet", menuBarStrip(style: .chosen, dark: dark, left: "", right: nil, scale: 2), 2)])
+            write(sheet(one), "menu-bar-one-number-widths-\(sname)")
+            var two: [[(caption: String, image: NSBitmapImageRep, zoom: CGFloat)]] = []
+            for (l, r) in [("0%", "47%"), ("47%", "100%"), ("100%", "100%"), ("100%", dash), (dash, "0%"), (dash, dash), ("28%", "61%")] {
+                two.append([("two numbers: \(l) and \(r)", menuBarStrip(style: .chosen, dark: dark, left: l, right: r, scale: 2), 2)])
+            }
+            write(sheet(two), "menu-bar-two-numbers-widths-\(sname)")
+
+            // Settings: Codex not heard from since its limit reset; Grok waiting; Claude Code waiting.
+            let stale = PreviewStates.threeTools(); stale.codexDisplay = PreviewStates.codexStale
+            let waiting = PreviewStates.threeTools(grok: nil)
+            let claude = ClaudeSettingsEditor.Status.connected(StatuslineCommand(executablePath: "/Applications/Wiggleroom.app/Contents/MacOS/wiggleroom-statusline", previous: nil))
+            let first = PreviewWindowModel(connection: claude, display: nil)
+            for (state, model) in [("codex-stale", stale), ("grok-waiting", waiting), ("claude-code-waiting", first), ("three-tools", PreviewStates.threeTools())] {
+                let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), title: "Wiggleroom Settings", dark: dark)
+                write(r.image, "window-settings-\(state)-\(sname)")
+                write(r.fullImage, "window-settings-\(state)-\(sname)-full")
+            }
+
+            // The popover, around the real time (its countdown ticks from the real clock).
+            let now = Date()
+            let ctx = DisplayContext(now: now)
+            let live = UsageFormatter.display(SampleData.snapshot(now: now, age: 4 * 60), context: ctx)
+            let read = now.addingTimeInterval(-30 * 86400)
+            let codexStale = UsageFormatter.display(UsageSnapshot(updatedAt: read, limits: [
+                LimitWindow(id: LimitKind.weekly, usedPercent: 64, resetsAt: read.addingTimeInterval(7 * 86400), label: "This week", windowMinutes: 10080)]), context: ctx)
+            var g = PreviewStates.grokUsage
+            g.updatedAt = now.addingTimeInterval(-6 * 60); g.limits[0].resetsAt = now.addingTimeInterval(3 * 86400 + 5 * 3600)
+            let grok = UsageFormatter.display(g, context: ctx)
+            @MainActor func three() -> PreviewWindowModel {
+                let m = PreviewWindowModel(display: live)
+                m.codexConnected = true; m.codexDisplay = codexStale; m.codexStatusText = "Connected"
+                m.grokConnected = true; m.grokDisplay = grok; m.grokStatusText = "Connected"
+                return m
+            }
+            let pinned = three(); pinned.menuBarChoice = .tool(.codex)
+            let twoTools = PreviewWindowModel(display: live); twoTools.codexConnected = true; twoTools.codexDisplay = codexStale
+            let only = PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil); only.codexConnected = true; only.codexDisplay = codexStale
+            for (state, model) in [("three-tools-codex-stale", three()), ("three-tools-codex-stale-picked", pinned), ("two-tools-codex-stale", twoTools), ("codex-stale-only", only)] {
+                model.popoverWillOpen()
+                let r = WindowHarness.popover(PopoverView(model: model, openSettings: {}), dark: dark)
+                write(r.image, "popover-\(state)-\(sname)")
+            }
+            // The widgets show the same row text.
+            let scheme: ColorScheme = dark ? .dark : .light
+            let content = WidgetContent.tool(ToolDisplay(tool: .codex, display: PreviewStates.codexStale))
+            for (layout, lname) in [(CardLayout.small, "small"), (.medium, "medium")] {
+                let r = ImageRenderer(content: widget(content, layout, scheme).environment(\.colorScheme, scheme))
+                r.scale = 2
+                write(r.cgImage.map { NSBitmapImageRep(cgImage: $0) }, "widget-\(lname)-codex-stale-\(sname)")
             }
         }
     }
