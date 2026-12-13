@@ -84,10 +84,9 @@ public struct LimitRow: Sendable, Equatable, Identifiable {
 
     public var isSession: Bool { id == LimitKind.session }
 
-    /// The line under a tool's name in the compact rows: "This week · resets Mon 1:00 AM".
-    public var compactResetText: String {
-        "\(title) · \(resetTextShort.replacingOccurrences(of: "Resets ", with: "resets "))"
-    }
+    /// The line under a tool's name in the compact rows: "Resets Mon 1:00 AM". (Until 1.0.0 it
+    /// began with the limit's name, "This week · ".)
+    public var compactResetText: String { resetTextShort }
 }
 
 /// The whole card: rows plus the "As of" line.

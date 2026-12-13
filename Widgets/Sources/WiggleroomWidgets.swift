@@ -20,7 +20,7 @@ enum ToolOption: String, AppEnum {
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tool"
     static let caseDisplayRepresentations: [ToolOption: DisplayRepresentation] = [
-        .claudeCode: "Claude Code",
+        .claudeCode: "Claude",
         .codex: "Codex",
         .grok: "Grok",
         .all: "All tools",

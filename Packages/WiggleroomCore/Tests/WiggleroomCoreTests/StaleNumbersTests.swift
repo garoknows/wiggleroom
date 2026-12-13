@@ -44,8 +44,8 @@ import Testing
         let row = try #require(stale.display.primary)
         #expect(row.resetText == "No new numbers since Nov 12")
         #expect(row.resetTextShort == "No new numbers since Nov 12")
-        // The popover's compact row, under the tool's name.
-        #expect(row.compactResetText == "This week · No new numbers since Nov 12")
+        // The compact row under a tool's name (1.0.0: without the limit's name in front).
+        #expect(row.compactResetText == "No new numbers since Nov 12")
         // No percent is guessed, as before.
         #expect(row.percent == nil && row.percentText == "Waiting" && row.usedPercent == 0)
         // Nothing the row shows holds the old reset's day or time.
@@ -117,7 +117,7 @@ import Testing
     @Test func aResetStillAheadIsShownAsBefore() throws {
         let row = try #require(fresh(.grok, week: 27).display.primary)
         #expect(row.resetText.hasPrefix("Resets ") && row.percent == 27)
-        #expect(row.compactResetText.hasPrefix("This week · resets "))
+        #expect(row.compactResetText.hasPrefix("Resets ") && !row.compactResetText.contains("This week"))
     }
 
     // MARK: Which tools have current numbers

@@ -1,15 +1,16 @@
 import WiggleroomCore
 import SwiftUI
 
-/// One tool's row in the popover (the UI spec of Dec 12, 2026): its name and percent on the
-/// first line, its reset time or status on the second, the usage bar, and its Menu Bar pill on
-/// the right. A stale or waiting tool says so in orange on the second line.
+/// One tool's row in the popover: its name and percent on the title line, one grey line under
+/// it (when its limit resets, with the reading's own time first when that is older than the
+/// footer's), the usage bar, and a checkbox on the right. A checked tool shows in the menu bar.
+/// The second line is orange only when the tool has no current numbers.
 public struct PopoverToolRow: View {
     let tool: Tool
     /// The tool's numbers, or nil while it waits for its first ones.
     let display: UsageDisplay?
-    /// True when this tool's numbers are older than the footer's "As of" covers: its own time
-    /// then shows beside its name, in amber.
+    /// True when this tool's reading is older than the footer's "As Of" covers: its own time
+    /// then leads its second line.
     let older: Bool
     /// True shows every limit under the weekly row (one tool); false only limits at 75% or more.
     let everyLimit: Bool
@@ -45,27 +46,16 @@ public struct PopoverToolRow: View {
         let p = Palette(scheme)
         let raw = tool.rawValue
         let row = display?.primary
-        let status = ToolDisplay.popoverStatus(tool: tool, display: display)
+        let line = ToolDisplay.popoverLine(tool: tool, display: display, older: older)
         let dimmed = display?.freshness == .veryStale
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
+                // The title line: only the name and the percent.
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(tool.displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1).fixedSize()
                         .layoutProbe("popover: name \(raw)")
-                    if older, let display {
-                        // Its own time, in amber, when it fits; otherwise just the clock.
-                        ViewThatFits(in: .horizontal) {
-                            Label(display.asOfTime, systemImage: "clock.badge.exclamationmark").labelStyle(.titleAndIcon).lineLimit(1).fixedSize()
-                            Image(systemName: "clock.badge.exclamationmark")
-                        }
-                        .font(.system(size: 11))
-                        .foregroundStyle(p.amber)
-                        .help(UICaptions.olderHelp)
-                        .accessibilityLabel(display.asOfText)
-                        .layoutProbe("popover: older \(raw)")
-                    }
                     Spacer(minLength: 4)
                     Text(Self.percent(row))
                         .font(.system(size: 12).monospacedDigit())
@@ -75,14 +65,14 @@ public struct PopoverToolRow: View {
                 }
                 // The longest version of the second line that fits; never cut off.
                 ViewThatFits(in: .horizontal) {
-                    ForEach(status.texts, id: \.self) { text in
+                    ForEach(line.texts, id: \.self) { text in
                         Text(text).lineLimit(1).fixedSize()
                     }
                 }
                 .font(.system(size: 11))
-                .foregroundStyle(status.warning ? p.amber : p.secondary)
+                .foregroundStyle(line.warning ? p.amber : p.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .layoutProbe(status.warning ? "popover: warning \(raw)" : nil)
+                .layoutProbe(line.warning ? "popover: warning \(raw)" : nil)
                 .layoutProbe("popover: status \(raw)")
                 UsageBar(fraction: (row?.usedPercent ?? 0) / 100, color: p.fill(row?.level ?? .normal), track: p.track, height: 6)
                     .opacity(dimmed ? 0.45 : 1)
@@ -91,8 +81,9 @@ public struct PopoverToolRow: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             ViewThatFits(in: .horizontal) {
-                                Text(extra.compactResetText).lineLimit(1).fixedSize()
-                                Text(extra.title).lineLimit(1).fixedSize()
+                                ForEach(ToolDisplay.extraLine(extra), id: \.self) { text in
+                                    Text(text).lineLimit(1).fixedSize()
+                                }
                             }
                             Spacer(minLength: 4)
                             Text(Self.percent(extra)).monospacedDigit().lineLimit(1).fixedSize()
@@ -106,8 +97,14 @@ public struct PopoverToolRow: View {
                     .layoutProbe("popover: extra \(raw) \(extra.id)")
                 }
             }
-            Pill(UIText.menuBar, isOn: isOn, focusable: false, help: UICaptions.pillKeysHelp, label: UICaptions.pillLabel(tool),
-                 probe: "popover: pill \(raw)" + (isOn ? " (on)" : ""), action: toggle)
+            // Checked: this tool shows in the menu bar. It never takes the keyboard focus; the
+            // keys go through the popover's table.
+            Toggle(isOn: Binding(get: { isOn }, set: { _ in toggle() })) { EmptyView() }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .focusable(false)
+                .accessibilityLabel(UICaptions.pillLabel(tool))
+                .layoutProbe("popover: check \(raw)" + (isOn ? " (on)" : ""))
         }
         // The arrow keys' row: a quiet highlight behind it, drawn outside its layout.
         .background(RoundedRectangle(cornerRadius: 6).fill(cursor ? p.text.opacity(0.08) : Color.clear).padding(-4)

@@ -153,12 +153,12 @@ struct CompactToolRow: View {
     let row: LimitRow
     let palette: Palette
 
-    /// The reset text from longest to shortest: "This week · resets Mon 1:00 AM",
-    /// "resets Mon 1:00 AM", "Mon 1:00 AM".
+    /// The reset text from longest to shortest: "Resets Mon 1:00 AM", then "Mon 1:00 AM".
+    /// (Until 1.0.0 the longest began with the limit's name, "This week · ".)
     static func resetTexts(_ row: LimitRow, _ tool: ToolDisplay) -> [String] {
         let full = AllToolsRows.titled(row, tool).resetText
-        let short = row.resetTextShort.replacingOccurrences(of: "Resets ", with: "resets ")
-        let bare = short.replacingOccurrences(of: "resets ", with: "")
+        let short = row.resetTextShort
+        let bare = short.replacingOccurrences(of: "Resets ", with: "")
         var out: [String] = []
         for text in [full, short, bare] where !out.contains(text) { out.append(text) }
         return out

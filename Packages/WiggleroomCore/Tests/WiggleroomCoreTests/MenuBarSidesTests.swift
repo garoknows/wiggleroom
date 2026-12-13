@@ -152,10 +152,10 @@ import Testing
     @Test func settingsGreysTheOtherSidesPick() {
         let setup = MenuBarSetup(left: claude, right: grok)
         let left = MenuBarSetup.options(side: .left, setup: setup, connected: all)
-        #expect(left.map(\.title) == ["Highest of my tools", "Claude Code", "Codex", "Grok (on the right)"])
+        #expect(left.map(\.title) == ["Highest of my tools", "Claude", "Codex", "Grok (on the right)"])
         #expect(left.map(\.enabled) == [true, true, true, false])
         let right = MenuBarSetup.options(side: .right, setup: setup, connected: [.claudeCode, .grok])
-        #expect(right.map(\.title) == ["Highest of my tools", "Claude Code (on the left)", "Codex", "Grok"])
+        #expect(right.map(\.title) == ["Highest of my tools", "Claude (on the left)", "Codex", "Grok"])
         #expect(right.map(\.enabled) == [true, false, false, true])
         #expect(right.map(\.choice) == MenuBarChoice.allCases)
         // One number: the list is the 0.3 list.
@@ -223,14 +223,14 @@ import Testing
         // Nothing beside the picture: both numbers are drawn in it.
         #expect(state.title == "")
         // The hover tag and VoiceOver say both, with the tools' names.
-        #expect(state.tooltip == "Wiggleroom: Claude Code 28 percent, Grok 61 percent")
+        #expect(state.tooltip == "Wiggleroom: Claude 28 percent, Grok 61 percent")
         // The other way round.
         let flipped = MenuBarState.make(setup: MenuBarSetup(left: grok, right: claude), tools: tools, connected: all)
         #expect(flipped.text == "61% \u{2307} 28%")
         // "Highest of my tools" on a side names the tool it found.
         let auto = MenuBarState.make(setup: MenuBarSetup(left: highest, right: claude), tools: tools, connected: all)
         #expect(auto.text == "61% \u{2307} 28%")
-        #expect(auto.tooltip == "Wiggleroom: Grok 61 percent, Claude Code 28 percent")
+        #expect(auto.tooltip == "Wiggleroom: Grok 61 percent, Claude 28 percent")
         // Percentages round up, as everywhere else, and 100% is only shown when it is reached.
         let odd = MenuBarState.make(setup: MenuBarSetup(left: claude, right: grok), tools: [tool(.claudeCode, week: 28.2), tool(.grok, week: 99.1)], connected: all)
         #expect(odd.text == "29% \u{2307} 99%")
@@ -257,7 +257,7 @@ import Testing
         // Grok is connected but has no numbers yet.
         let waiting = MenuBarState.make(setup: MenuBarSetup(left: claude, right: grok), tools: tools, connected: all)
         #expect(waiting.text == "28% \u{2307} \u{2013}")
-        #expect(waiting.tooltip == "Wiggleroom: Claude Code 28 percent, Grok has no numbers yet")
+        #expect(waiting.tooltip == "Wiggleroom: Claude 28 percent, Grok has no numbers yet")
         // Grok isn't connected at all, on the left this time.
         let gone = MenuBarState.make(setup: MenuBarSetup(left: grok, right: codex), tools: tools, connected: [.claudeCode, .codex])
         #expect(gone.text == "\u{2013} \u{2307} 45%")
@@ -265,7 +265,7 @@ import Testing
         // Its week reset since the last reading: waiting, not 0% and not another tool.
         let reset = MenuBarState.make(setup: MenuBarSetup(left: claude, right: grok), tools: tools + [tool(.grok, week: 88, resetPassed: true)], connected: all)
         #expect(reset.right == "\u{2013}")
-        #expect(reset.tooltip == "Wiggleroom: Claude Code 28 percent, Grok is waiting for new numbers")
+        #expect(reset.tooltip == "Wiggleroom: Claude 28 percent, Grok is waiting for new numbers")
         // Both sides empty: two dashes, and no percent anywhere.
         let none = MenuBarState.make(setup: MenuBarSetup(left: grok, right: highest), tools: [], connected: [.grok])
         #expect(none.text == "\u{2013} \u{2307} \u{2013}")
@@ -300,7 +300,7 @@ import Testing
             MenuBarAnnouncement.text(setup: setup, side: side, tools: t ?? tools, connected: c ?? all)
         }
         #expect(say(MenuBarSetup(left: grok)) == "Menu bar: Grok, 61 percent")
-        #expect(say(MenuBarSetup(left: claude)) == "Menu bar: Claude Code, 28 percent")
+        #expect(say(MenuBarSetup(left: claude)) == "Menu bar: Claude, 28 percent")
         // "Highest of my tools" says which tool that is right now.
         #expect(say(MenuBarSetup(left: highest)) == "Menu bar: Highest of my tools, Grok, 61 percent")
         // A pick without numbers says so instead of a percent.
@@ -308,7 +308,7 @@ import Testing
         #expect(say(MenuBarSetup(left: grok), tools: [tools[0]], connected: [.claudeCode]) == "Menu bar: Grok, not connected")
         #expect(say(MenuBarSetup(left: highest), tools: []) == "Menu bar: Highest of my tools, no numbers yet")
         // Two numbers: it says which side changed.
-        #expect(say(MenuBarSetup(left: claude, right: grok), .left) == "Menu bar, left: Claude Code, 28 percent")
+        #expect(say(MenuBarSetup(left: claude, right: grok), .left) == "Menu bar, left: Claude, 28 percent")
         #expect(say(MenuBarSetup(left: claude, right: grok), .right) == "Menu bar, right: Grok, 61 percent")
     }
 

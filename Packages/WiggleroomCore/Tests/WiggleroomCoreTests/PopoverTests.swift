@@ -93,7 +93,7 @@ import Testing
 @Suite struct WatcherSummaryTests {
     @Test func oneToolKeepsTheOldWording() {
         #expect(WatcherSummary.lines(tools: [.claudeCode], claudeCode: .watching, codex: .watching)
-                == [WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
+                == [WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
         #expect(WatcherSummary.lines(tools: [.codex], claudeCode: .watching, codex: .watching)
                 == [WatcherLine(text: "Watching for new numbers from Codex", ok: true)])
     }
@@ -101,26 +101,26 @@ import Testing
     @Test func bothToolsWatchedIsOneShortLine() {
         // Short enough for one line in the 320-point popover.
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex], claudeCode: .watching, codex: .watching)
-                == [WatcherLine(text: "Watching Claude Code and Codex", ok: true)])
+                == [WatcherLine(text: "Watching Claude and Codex", ok: true)])
     }
 
     @Test func aToolWithAProblemGetsItsOwnLine() {
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex], claudeCode: .watching, codex: .problem(WatcherSummary.codexNotFound))
                 == [WatcherLine(text: "Not watching Codex: \(WatcherSummary.codexNotFound)", ok: false),
-                    WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
+                    WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex], claudeCode: .problem("the data folder can't be read"), codex: .problem(WatcherSummary.codexStopped))
-                == [WatcherLine(text: "Not watching Claude Code: the data folder can't be read", ok: false),
+                == [WatcherLine(text: "Not watching Claude: the data folder can't be read", ok: false),
                     WatcherLine(text: "Not watching Codex: \(WatcherSummary.codexStopped)", ok: false)])
         #expect(WatcherSummary.lines(tools: [.claudeCode], claudeCode: .starting, codex: .watching)
-                == [WatcherLine(text: "Starting to watch Claude Code…", ok: false)])
+                == [WatcherLine(text: "Starting to watch Claude…", ok: false)])
     }
 
     @Test func aToolThatIsNotConnectedIsNotMentioned() {
         // Codex not connected: its watcher's state doesn't matter.
         #expect(WatcherSummary.lines(tools: [.claudeCode], claudeCode: .watching, codex: .problem(WatcherSummary.codexStopped))
-                == [WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
-        // Nothing connected yet: Claude Code's watcher is what setup waits on.
+                == [WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
+        // Nothing connected yet: Claude's watcher is what setup waits on.
         #expect(WatcherSummary.lines(tools: [], claudeCode: .watching, codex: .watching)
-                == [WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
+                == [WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
     }
 }

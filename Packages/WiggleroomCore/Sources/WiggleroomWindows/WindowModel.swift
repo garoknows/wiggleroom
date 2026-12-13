@@ -118,9 +118,14 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
         menuBarPills = menuBarPills.toggling(tool)
     }
 
-    /// A click on the Auto pill. Only Settings may turn the last pill off (`canHide`).
-    public func toggleAutoPill(canHide: Bool) {
-        menuBarPills = menuBarPills.togglingAuto(canHide: canHide)
+    /// A click on Auto, in the popover or in Settings.
+    public func toggleAuto() {
+        menuBarPills = menuBarPills.togglingAuto()
+    }
+
+    /// A click on Settings' Off pill: hides the menu bar item (or, from Off, goes back to Auto).
+    public func toggleOff() {
+        menuBarPills = menuBarPills.togglingOff()
     }
 
     /// The popover's rows top to bottom, then the Auto pill: what the arrow keys walk.
@@ -158,7 +163,7 @@ menuBarChoice.popoverPlan(tools: toolDisplays, waiting: waitingTools, orderedBy:
     public func toggleCursorPill() -> String? {
         guard let cursor = popoverCursor else { return nil }
         let before = menuBarPills
-        if let tool = cursor.tool { toggleMenuBarPill(tool) } else { toggleAutoPill(canHide: false) }
+        if let tool = cursor.tool { toggleMenuBarPill(tool) } else { toggleAuto() }
         // Nothing to say when the press changed nothing (Auto, already on).
         guard menuBarPills != before else { return nil }
         return MenuBarAnnouncement.text(pills: menuBarSetup, tools: toolDisplays, connected: connectedTools)
@@ -179,7 +184,12 @@ public enum WindowSizes {
     public static let settingsMargin: CGFloat = 16
     /// One height for every Settings row, and one width for the buttons at its right end.
     public static let settingsRowHeight: CGFloat = 24
-    public static let settingsButtonWidth: CGFloat = 104
+    /// One width for every button at the right of a section (1.0.0). Tools: Connect,
+    /// Disconnect and Check Again. The other sections: Show How…, Quit and Open Settings, which
+    /// are exactly as wide as Reveal and Delete… together with the 8 points between them.
+    public static let toolsButtonWidth: CGFloat = 80
+    public static let halfButtonWidth: CGFloat = 56
+    public static let settingsButtonWidth: CGFloat = 2 * halfButtonWidth + 8
     /// One width for every dropdown in Settings, so their edges line up in a column. On the
     /// 8-point grid, and sized to the longest choice a closed dropdown shows ("Highest of my tools").
     public static let settingsDropdownWidth: CGFloat = 168

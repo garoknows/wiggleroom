@@ -23,7 +23,7 @@ public enum ToolStatusLine {
     public static func claudeCode(_ connection: ClaudeSettingsEditor.Status, elsewhere: Bool) -> (status: String, note: String?) {
         switch connection {
         case .connected(let command):
-            if elsewhere { return ("Connected, but to a copy of Wiggleroom in another place. Click Update Connection.", nil) }
+            if elsewhere { return ("Connected, but to a copy of Wiggleroom in another place. Click Connect.", nil) }
             return ("Connected", command.previous == nil ? nil : "Your own status line still runs after Wiggleroom.")
         case .notConnected(let other):
             return ("Not connected", other ? "You have your own status line; Wiggleroom will keep it working." : nil)

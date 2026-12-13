@@ -722,12 +722,12 @@ import Testing
     @Test func theFooterNamesAllThreeTools() {
         let all: [Tool: WatchStatus] = [.claudeCode: .watching, .codex: .watching, .grok: .watching]
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex, .grok], status: all)
-                == [WatcherLine(text: "Watching Claude Code, Codex and Grok", ok: true)])
+                == [WatcherLine(text: "Watching Claude, Codex and Grok", ok: true)])
         // Whatever order the tools are given in, the line keeps the usual order.
         #expect(WatcherSummary.lines(tools: [.grok, .claudeCode, .codex], status: all)
-                == [WatcherLine(text: "Watching Claude Code, Codex and Grok", ok: true)])
+                == [WatcherLine(text: "Watching Claude, Codex and Grok", ok: true)])
         #expect(WatcherSummary.lines(tools: [.claudeCode, .grok], status: all)
-                == [WatcherLine(text: "Watching Claude Code and Grok", ok: true)])
+                == [WatcherLine(text: "Watching Claude and Grok", ok: true)])
         #expect(WatcherSummary.lines(tools: [.grok], status: all)
                 == [WatcherLine(text: "Watching for new numbers from Grok", ok: true)])
     }
@@ -736,17 +736,17 @@ import Testing
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex, .grok],
                                      status: [.claudeCode: .watching, .codex: .watching, .grok: .problem(WatcherSummary.folderMissing)])
                 == [WatcherLine(text: "Not watching Grok: \(WatcherSummary.folderMissing)", ok: false),
-                    WatcherLine(text: "Watching Claude Code and Codex", ok: true)])
+                    WatcherLine(text: "Watching Claude and Codex", ok: true)])
         // A tool with no status given counts as not watched, never as watched.
         #expect(WatcherSummary.lines(tools: [.claudeCode, .grok], status: [.claudeCode: .watching])
                 == [WatcherLine(text: "Not watching Grok: \(WatcherSummary.stopped)", ok: false),
-                    WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
+                    WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
         // Grok not connected: its watcher's state doesn't matter.
         #expect(WatcherSummary.lines(tools: [.claudeCode], status: [.claudeCode: .watching, .grok: .problem(WatcherSummary.stopped)])
-                == [WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
-        // Nothing connected yet: Claude Code's watcher is what setup waits on.
+                == [WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
+        // Nothing connected yet: Claude's watcher is what setup waits on.
         #expect(WatcherSummary.lines(tools: [], status: [.claudeCode: .watching])
-                == [WatcherLine(text: "Watching for new numbers from Claude Code", ok: true)])
+                == [WatcherLine(text: "Watching for new numbers from Claude", ok: true)])
     }
 
     /// The two-tool wording from 0.2 is unchanged when it goes through the new function.
@@ -754,7 +754,7 @@ import Testing
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex], claudeCode: .watching, codex: .watching)
                 == WatcherSummary.lines(tools: [.claudeCode, .codex], status: [.claudeCode: .watching, .codex: .watching]))
         #expect(WatcherSummary.lines(tools: [.claudeCode, .codex], status: [.claudeCode: .starting, .codex: .problem(WatcherSummary.codexNotFound)])
-                == [WatcherLine(text: "Starting to watch Claude Code…", ok: false),
+                == [WatcherLine(text: "Starting to watch Claude…", ok: false),
                     WatcherLine(text: "Not watching Codex: \(WatcherSummary.codexNotFound)", ok: false)])
     }
 }

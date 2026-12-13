@@ -8,15 +8,16 @@ import Foundation
 /// - One tool pill on: one number. Two on: two numbers, left to right in list order (Claude
 ///   Code, Codex, Grok). Turning on a third turns off the one turned on longest ago.
 /// - Turning off the last tool pill switches to Auto (the highest of the tools).
-/// - Auto and the tool pills turn each other off.
-/// - With every pill off, Auto included, the menu bar item is hidden. Only Settings can do that.
+/// - Auto and the tool pills turn each other off. Auto can't be turned off by itself.
+/// - Off (1.0.0) is a pill of its own, in Settings: it hides the menu bar item, for people who
+///   only use the widget. Exactly one of these is always true: Off, Auto, or one or two tools.
 public struct MenuBarPills: Equatable, Sendable {
     /// The tool pills that are on, the one turned on longest ago first. Never more than two.
     public private(set) var tools: [Tool]
     /// True when the Auto pill is on. Never together with a tool pill.
     public private(set) var auto: Bool
 
-    /// Every pill off: Wiggleroom isn't in the menu bar.
+    /// Off: Wiggleroom isn't in the menu bar.
     public static let hidden = MenuBarPills(tools: [], auto: false)
     /// Only Auto on: one number, the highest of the tools.
     public static let autoOnly = MenuBarPills(tools: [], auto: true)
@@ -49,8 +50,11 @@ public struct MenuBarPills: Equatable, Sendable {
         self.init(tools: byAge, auto: false)
     }
 
-    /// False when every pill is off: the menu bar item is hidden.
+    /// False when Off is on: the menu bar item is hidden.
     public var isShown: Bool { auto || !tools.isEmpty }
+
+    /// True when the Off pill is on.
+    public var isOff: Bool { !isShown }
 
     public func isOn(_ tool: Tool) -> Bool { tools.contains(tool) }
 
@@ -78,13 +82,13 @@ public struct MenuBarPills: Equatable, Sendable {
         return MenuBarPills(tools: tools + [tool], auto: false)
     }
 
-    /// A click on the Auto pill. Turning it on turns the tool pills off. Turning it off leaves
-    /// nothing on, which hides the menu bar item: `canHide` is true in Settings and false in the
-    /// popover, where the click would take away the thing that was clicked.
-    public func togglingAuto(canHide: Bool) -> MenuBarPills {
-        guard auto else { return .autoOnly }
-        return canHide ? .hidden : self
-    }
+    /// A click on Auto. Turning it on turns the tool pills (and Off) off. A click while it is
+    /// already on changes nothing: one choice is always on.
+    public func togglingAuto() -> MenuBarPills { .autoOnly }
+
+    /// A click on the Off pill: hides the menu bar item. A click while it is already on goes
+    /// back to Auto.
+    public func togglingOff() -> MenuBarPills { isOff ? .autoOnly : .hidden }
 
     /// The Tab key's pick: one number, this choice only.
     public func picking(_ choice: MenuBarChoice) -> MenuBarPills {
@@ -168,7 +172,6 @@ public enum UIText {
     // Buttons and links
     public static let connect = "Connect"
     public static let disconnect = "Disconnect"
-    public static let updateConnection = "Update Connection"
     public static let checkAgain = "Check Again"
     public static let showHow = "Show How…"
     public static let reveal = "Reveal"
@@ -186,6 +189,7 @@ public enum UIText {
     public static let ok = "OK"
     // Pills
     public static let auto = "Auto"
+    public static let off = "Off"
     public static let autoHighest = "Auto: Highest"
     public static func level(_ percent: Int) -> String { "\(percent)%" }
     // Short statuses
@@ -204,8 +208,8 @@ public enum UIText {
     /// Every fixed title, for the test that reads them all.
     public static let titles: [String] = [
         tools, menuBar, alerts, general, about, show, alertAt, openAtLogin, widget, yourData, notifications, notInMenuBar,
-        connect, disconnect, updateConnection, checkAgain, showHow, reveal, delete, openSettings, settings, quit,
-        releases, sponsor, help, details, cancel, ok, auto, autoHighest,
+        connect, disconnect, checkAgain, showHow, reveal, delete, openSettings, settings, quit,
+        releases, sponsor, help, details, cancel, ok, auto, off, autoHighest,
         notConnected, notFound, noNumbersYet, notWatching, noPlanLimits, needsUpdate, appMoved, needsAttention, settingsWindow, setupWindow, deleteConfirm,
     ] + AlertSettings.choices.map(level) + Tool.allCases.map(\.displayName)
 
@@ -224,6 +228,9 @@ public enum UIText {
         return true
     }
 
+    /// "As of 2:41 PM" as a title. The owner's pattern (Dec 13, 2026) writes it "As Of".
+    public static func asOf(_ time: String) -> String { "As Of " + titleCased(time) }
+
     /// A phrase turned into a title: "since the reset" becomes "Since the Reset".
     public static func titleCased(_ text: String) -> String {
         text.split(separator: " ", omittingEmptySubsequences: false).enumerated().map { index, word in
@@ -238,7 +245,7 @@ extension ToolStatusLine {
     /// One tool's status in the compact Settings (spec section 3): a few words beside the
     /// tool's name, and the full sentence (when there is more to say) as a line under the list.
     public struct Short: Equatable, Sendable {
-        /// "As of 10:42 PM", "Since Nov 12", "Not Connected": a title, at most 16 characters.
+        /// "As Of 10:42 PM", "Since Nov 12", "Not Connected": a title.
         public var text: String
         /// True puts the green checkmark in front.
         public var checkmark: Bool
@@ -257,8 +264,8 @@ extension ToolStatusLine {
         let full = row(tool: tool, status: status, display: display, needsAttention: needsAttention)
         if full.checkmark, let display {
             // (Numbers from an earlier day: the day alone is the shorter version.)
-            return Short(text: UIText.titleCased(display.asOfText), checkmark: true, warning: false, detail: nil,
-                         compact: display.asOfDay.map { UIText.titleCased("As of \($0)") })
+            return Short(text: UIText.asOf(display.asOfTime), checkmark: true, warning: false, detail: nil,
+                         compact: display.asOfDay.map(UIText.asOf))
         }
         let waiting = "Connected. \(tool.waitingNote)"
         if let display, status == "Connected", let since = ToolDisplay(tool: tool, display: display).staleSince {
@@ -290,19 +297,31 @@ extension ToolDisplay {
         return String(note.dropFirst(UsageFormatter.staleLead.count))
     }
 
-    /// The second line of a tool's row in the popover (spec section 2), longest version first
-    /// so the row can use the longest that fits.
-    /// - Current numbers: "This week · resets Mon 1:00 AM", then just "resets Mon 1:00 AM".
-    /// - Stale: "No New Numbers Since Nov 12" in orange, then "Since Nov 12". Never a reset time.
-    /// - Waiting for its first numbers: "No Numbers Yet" in orange.
-    public static func popoverStatus(tool: Tool, display: UsageDisplay?) -> (texts: [String], warning: Bool) {
+    /// The second line of a tool's row in the popover, longest version first so the row can use
+    /// the longest that fits. One Title Case pattern (Dec 13, 2026), and never the limit's name:
+    /// - Current numbers: "Resets Tomorrow 1:00 AM", "Resets Tue 11:10 AM".
+    /// - A reading older than the footer's time (`older`): its own time first, "As Of 11:26 AM ·
+    ///   Resets Tue 11:10 AM", then with the day alone, then without it.
+    /// - Stale: "No New Numbers Since Nov 12", then "Since Nov 12". Never a reset time.
+    /// - Waiting for its first numbers: "No Numbers Yet".
+    /// `warning` (orange) is true only without current numbers: waiting, or stale. An old
+    /// reading whose limit hasn't reset is not a warning (Grok Bot only saves numbers when it is used).
+    public static func popoverLine(tool: Tool, display: UsageDisplay?, older: Bool) -> (texts: [String], warning: Bool) {
         guard let display, let row = display.primary else { return ([UIText.noNumbersYet], true) }
         if let since = ToolDisplay(tool: tool, display: display).staleSince {
             return ([UIText.titleCased("no new numbers since \(since)"), UIText.titleCased("since \(since)")], true)
         }
         guard row.percent != nil else { return ([UIText.noNumbersYet], true) }
-        let short = row.resetTextShort.replacingOccurrences(of: "Resets ", with: "resets ")
-        return ([row.compactResetText, short], false)
+        let reset = UIText.titleCased(row.resetTextShort)
+        guard older else { return ([reset], false) }
+        var texts = ["\(UIText.asOf(display.asOfTime)) · \(reset)"]
+        if let day = display.asOfDay { texts.append("\(UIText.asOf(day)) · \(reset)") }
+        return (texts + [reset], false)
+    }
+
+    /// A limit's own line under a tool's row (its 5-hour limit, say): "Current Session · Resets 3:00 PM".
+    public static func extraLine(_ row: LimitRow) -> [String] {
+        [UIText.titleCased("\(row.title) · \(row.resetTextShort)"), UIText.titleCased(row.title)]
     }
 }
 
@@ -313,7 +332,7 @@ public enum UICaptions {
     public static let toolsFooter = "Reads only numbers each tool saves on your Mac. Details"
     public static let toolsFooterMarkdown = "Reads only numbers each tool saves on your Mac. [Details](\(AppLinks.privacy))"
     public static let unsigned = "This copy isn't signed, so widgets get no numbers from it."
-    public static let hidden = "Wiggleroom isn't in the menu bar. Turn on a pill to show it."
+    public static let hidden = "Wiggleroom isn't in the menu bar. Pick anything but Off to show it."
     public static let alerts = "One alert per level, for each tool and each limit."
     public static let data = "Keeps only percents, reset times and limit names. No network code."
     public static let updates = "Updates: `\(AppLinks.updateCommand)`, or the Releases page."
@@ -325,9 +344,8 @@ public enum UICaptions {
     public static let ownStatusLine = "Your own status line still runs after Wiggleroom."
     // Help tags
     public static let pillHelp = "Show this tool in the menu bar. Two tools show two numbers."
-    public static let pillKeysHelp = "Show this tool in the menu bar. Tab switches the tool; the arrow keys and Space turn a pill on or off."
     public static let autoHelp = "Show the highest of your tools in the menu bar."
-    public static let olderHelp = "These numbers are older than the other tools' numbers."
+    public static let offHelp = "Take Wiggleroom out of the menu bar. The widgets keep working."
     public static let settingsHelp = "Settings (\u{2318},)"
     public static let quitHelp = "Quit Wiggleroom (\u{2318}Q)"
     public static let checkAgainHelp = "Check Again (\u{2318}R)"
@@ -336,6 +354,6 @@ public enum UICaptions {
 
     public static let all: [String] = [
         toolsFooter, unsigned, hidden, alerts, data, updates, disclaimer, disconnectQuestion, disconnectMessage, deleteQuestion, deleteMessage,
-        ownStatusLine, pillHelp, pillKeysHelp, autoHelp, olderHelp,
+        ownStatusLine, pillHelp, autoHelp, offHelp,
     ]
 }

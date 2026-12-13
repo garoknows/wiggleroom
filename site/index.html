@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wiggleroom: every AI coding limit in one glance</title>
-<meta name="description" content="A free, open-source Mac widget that shows how much of your Claude Code, Codex and Grok plans' limits you've used, and when they reset. No sign-in, no network, no tokens.">
+<meta name="description" content="A free, open-source Mac widget that shows how much of your Claude, Codex and Grok plans' limits you've used, and when they reset. No sign-in, no network, no tokens.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
   :root {
@@ -58,23 +58,23 @@
     <img src="icon.svg" alt="">
     <h1>Wiggleroom</h1>
   </header>
-  <p class="tag">Every AI coding limit in one glance. See how much of your Claude Code, Codex and Grok plans you've used, and when the limits reset, right in your Mac's Notification Center.</p>
+  <p class="tag">Every AI coding limit in one glance. See how much of your Claude, Codex and Grok plans you've used, and when the limits reset, right in your Mac's Notification Center.</p>
 
   <div class="hero">
-    <div class="widget" role="img" aria-label="Example widget, All tools: Codex 64% used this week, Claude Code 41% used this week, Grok 27% used this week">
+    <div class="widget" role="img" aria-label="Example widget, All tools: Codex 64% used this week, Claude 41% used this week, Grok 27% used this week">
       <div class="row">
         <div class="top"><span class="label">Codex</span><span class="pct">64% used</span></div>
-        <div class="reset">This week · resets Mon 1:00 AM</div>
+        <div class="reset">Resets Mon 1:00 AM</div>
         <div class="bar"><span style="width:64%"></span></div>
       </div>
       <div class="row">
-        <div class="top"><span class="label">Claude Code</span><span class="pct">41% used</span></div>
-        <div class="reset">This week · resets Mon 1:00 AM</div>
+        <div class="top"><span class="label">Claude</span><span class="pct">41% used</span></div>
+        <div class="reset">Resets Mon 1:00 AM</div>
         <div class="bar"><span style="width:41%"></span></div>
       </div>
       <div class="row">
         <div class="top"><span class="label">Grok</span><span class="pct">27% used</span></div>
-        <div class="reset">This week · resets Sun 7:45 PM</div>
+        <div class="reset">Resets Sun 7:45 PM</div>
         <div class="bar"><span style="width:27%"></span></div>
       </div>
       <div class="foot">As of 2:39 PM</div>
@@ -104,7 +104,7 @@
     <li>Install Wiggleroom and open it (or <code>brew install --cask garoknows/tap/wiggleroom</code>).</li>
     <li>Click <strong>Connect to Claude Code</strong>. Wiggleroom backs up your Claude Code settings first, and <strong>Disconnect</strong> puts them back.</li>
     <li>Using Codex or Grok too? In Settings, under <strong>Tools</strong>, click <strong>Connect</strong> next to it.</li>
-    <li>Add the Wiggleroom widget to Notification Center (click the date and time in the menu bar, then <strong>Edit Widgets</strong>). Right-click it and choose <strong>Edit Widget</strong> to show Claude Code, Codex, Grok or All tools.</li>
+    <li>Add the Wiggleroom widget to Notification Center (click the date and time in the menu bar, then <strong>Edit Widgets</strong>). Right-click it and choose <strong>Edit Widget</strong> to show Claude, Codex, Grok or All tools.</li>
   </ol>
   <p>Wiggleroom adds a tool only when its limits are already on your Mac: handed over by the tool, or written there by the tool itself. <a href="https://github.com/garoknows/wiggleroom/blob/main/docs/TOOLS.md">See which tools are supported and which are coming.</a></p>
 
@@ -113,7 +113,7 @@
     <li><strong>Numbers update when a tool replies.</strong> Use on claude.ai, in the Claude app or in Codex's cloud counts toward the same limits, but shows up in Wiggleroom at the tool's next reply on your Mac. The "As of" time tells you how fresh the numbers are, and turns amber after 30 minutes.</li>
     <li><strong>Reset times are always right,</strong> because each tool reports the exact moment its limit resets.</li>
     <li>Optional alerts when a tool passes 90% of a limit (or a level you choose), once per level, per tool, per limit.</li>
-    <li>Optional menu bar item with the highest weekly percent of your tools, or the one tool you pick. Click it for a compact list of every tool, and turn on a tool's Menu Bar pill there (or press Tab) to make it the menu bar's tool. Turn on two pills to show two tools side by side.</li>
+    <li>Optional menu bar item with the highest weekly percent of your tools, or the one tool you pick. Click it for a compact list of every tool, and check a tool there (or press Tab) to make it the menu bar's tool. Check two to show two tools side by side.</li>
     <li>Wiggleroom never connects to the internet, so it can't look for updates by itself. Get new versions with <code>brew upgrade --cask wiggleroom</code>, or from the <a href="https://github.com/garoknows/wiggleroom/releases">Releases</a> page.</li>
   </ul>
 

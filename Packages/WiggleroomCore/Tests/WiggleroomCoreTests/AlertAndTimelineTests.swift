@@ -20,7 +20,7 @@ import Testing
         let alert = try #require(r.alerts.first)
         #expect(r.alerts.count == 1)
         #expect(alert.threshold == 90 && alert.percent == 91 && alert.tool == .claudeCode)
-        #expect(alert.title == "Claude Code: 91% of your weekly limit used.")
+        #expect(alert.title == "Claude: 91% of your weekly limit used.")
         // Same week, more usage: no repeat.
         let again = evaluate(claude(snap(95)), .default, r.record)
         #expect(again.alerts.isEmpty)
@@ -57,7 +57,7 @@ import Testing
         let tools = [ToolSnapshot(tool: .claudeCode, usage: claudeBoth), ToolSnapshot(tool: .codex, usage: codex)]
         let r = evaluate(tools)
         #expect(Set(r.alerts.map(\.title)) == [
-            "Claude Code: 95% of your 5-hour limit used.", "Claude Code: 91% of your weekly limit used.", "Codex: 93% of your weekly limit used.",
+            "Claude: 95% of your 5-hour limit used.", "Claude: 91% of your weekly limit used.", "Codex: 93% of your weekly limit used.",
         ])
         #expect(Set(r.alerts.map(\.identifier)).count == 3)
         #expect(evaluate(tools, .default, r.record).alerts.isEmpty)   // never twice

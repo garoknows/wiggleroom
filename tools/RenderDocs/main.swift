@@ -492,10 +492,12 @@ if args.first == "--fixes-031", args.count == 2 {
             let first = PreviewWindowModel(connection: claude, display: nil)
             let twoPills = PreviewStates.threeTools(); twoPills.menuBarPills = MenuBarPills.autoOnly.toggling(.claudeCode).toggling(.grok)
             let hiddenBar = PreviewStates.threeTools(); hiddenBar.menuBarPills = .hidden
+            let movedApp = PreviewStates.threeTools(); movedApp.connectedElsewhere = true
+            let notWatched = PreviewStates.threeTools(); notWatched.codexWatching = false; notWatched.codexStatusText = "Connected, but not watching. Click Check Again."
             let unsignedCopy = PreviewStates.models().first { $0.0 == "unsigned-alerts-off" }!.1
             let nothing = PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil)
             for (state, model) in [("codex-stale", stale), ("grok-waiting", waiting), ("claude-code-waiting", first), ("three-tools", PreviewStates.threeTools()),
-                                   ("two-pills", twoPills), ("menu-bar-hidden", hiddenBar), ("unsigned-alerts-off", unsignedCopy), ("nothing-connected", nothing)] {
+                                   ("two-pills", twoPills), ("menu-bar-hidden", hiddenBar), ("app-moved", movedApp), ("codex-not-watched", notWatched), ("unsigned-alerts-off", unsignedCopy), ("nothing-connected", nothing)] {
                 let r = WindowHarness.window(SettingsView(model: model, openSetup: {}), title: "Wiggleroom Settings", dark: dark)
                 write(r.image, "window-settings-\(state)-\(sname)")
                 write(r.fullImage, "window-settings-\(state)-\(sname)-full")
@@ -524,8 +526,13 @@ if args.first == "--fixes-031", args.count == 2 {
             let oneTool = PreviewWindowModel(display: live)
             let none = PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil)
             let withCursor = three(); withCursor.menuBarPills = MenuBarPills.autoOnly.toggling(.grok)
+            // One tool read 70 minutes ago, the others just now: its own time leads its second line, in grey.
+            var behindUsage = PreviewStates.codexUsage
+            behindUsage.updatedAt = now.addingTimeInterval(-70 * 60)
+            for i in behindUsage.limits.indices { behindUsage.limits[i].resetsAt = now.addingTimeInterval(i == 0 ? 2 * 3600 : 2 * 86400 + 3 * 3600) }
+            let oneBehind = three(); oneBehind.codexDisplay = UsageFormatter.display(behindUsage, context: ctx)
             for (state, model) in [("three-tools-codex-stale", three()), ("three-tools-codex-stale-picked", pinned), ("two-tools-codex-stale", twoTools), ("codex-stale-only", only),
-                                   ("three-tools-two-pills", twoOn), ("one-tool", oneTool), ("nothing-connected", none), ("three-tools-cursor-on-codex", withCursor)] {
+                                   ("three-tools-two-pills", twoOn), ("one-tool", oneTool), ("nothing-connected", none), ("three-tools-cursor-on-codex", withCursor), ("three-tools-codex-behind", oneBehind)] {
                 model.popoverWillOpen()
                 if state.hasSuffix("cursor-on-codex") { model.popoverCursor = .tool(.codex) }
                 let r = WindowHarness.popover(PopoverView(model: model, openSettings: {}), dark: dark)

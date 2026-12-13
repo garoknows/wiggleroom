@@ -8,10 +8,12 @@ public enum Tool: String, Codable, CaseIterable, Sendable {
     /// Grok (0.3): the weekly pool that Grok Bot, Grok Build and the Grok apps share.
     case grok
 
-    /// The plain-text name shown everywhere (no logos or brand colors).
+    /// The plain-text name shown everywhere (no logos or brand colors). Since 1.0.0 the first
+    /// tool is called "Claude" in the app. "Claude Code" stays only where people are told to
+    /// open Claude Code, or about its status line and settings file.
     public var displayName: String {
         switch self {
-        case .claudeCode: "Claude Code"
+        case .claudeCode: "Claude"
         case .codex: "Codex"
         case .grok: "Grok"
         }

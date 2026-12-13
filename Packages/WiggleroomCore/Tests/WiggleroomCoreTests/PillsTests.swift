@@ -52,21 +52,37 @@ import Testing
 
     @Test func autoAndTheToolPillsTurnEachOtherOff() {
         let two = MenuBarPills.autoOnly.toggling(claude).toggling(grok)
-        let auto = two.togglingAuto(canHide: false)
+        let auto = two.togglingAuto()
         #expect(auto.auto && auto.tools.isEmpty && auto.setup == MenuBarSetup(left: .highest))
         #expect(!auto.toggling(codex).auto)
-        // In the popover Auto can't be turned off by itself: there would be nothing left to click.
-        #expect(MenuBarPills.autoOnly.togglingAuto(canHide: false) == .autoOnly)
-        // In Settings, turning off the last pill of all hides the menu bar item.
-        let hidden = MenuBarPills.autoOnly.togglingAuto(canHide: true)
-        #expect(!hidden.isShown && !hidden.auto && hidden.tools.isEmpty && hidden == .hidden)
-        // From hidden, any pill shows it again.
-        #expect(hidden.toggling(grok).setup == MenuBarSetup(left: .tool(grok)) && hidden.toggling(grok).isShown)
-        #expect(hidden.togglingAuto(canHide: true) == .autoOnly)
+        // Auto can't be turned off by itself, in the popover or in Settings (1.0.0): the old
+        // "every pill off hides the item" rule is gone. Hiding is what Off is for.
+        #expect(MenuBarPills.autoOnly.togglingAuto() == .autoOnly, "a click on Auto while it is on gave \(MenuBarPills.autoOnly.togglingAuto())")
         // Never Auto and a tool together, however the value is made.
         let odd = MenuBarPills(tools: [claude], auto: true)
         #expect(!odd.auto && odd.isOn(claude))
         #expect(MenuBarPills(tools: [claude, codex, grok, claude], auto: false).tools.count == 2)
+    }
+
+    /// 1.0.0: Off is a pill of its own. It hides the menu bar item, for people who only use
+    /// the widget. Any other pill shows it again.
+    @Test func offHidesTheMenuBarItem() {
+        for shown in [MenuBarPills.autoOnly, MenuBarPills.autoOnly.toggling(grok), MenuBarPills.autoOnly.toggling(grok).toggling(claude)] {
+            #expect(!shown.isOff && shown.isShown)
+            let off = shown.togglingOff()
+            #expect(off.isOff && !off.isShown && !off.auto && off.tools.isEmpty && off == .hidden, "Off from \(shown) gave \(off)")
+        }
+        let off = MenuBarPills.hidden
+        #expect(off.isOff)
+        // From Off, a tool pill or Auto shows the item with that choice.
+        #expect(off.toggling(grok).setup == MenuBarSetup(left: .tool(grok)) && !off.toggling(grok).isOff)
+        #expect(off.togglingAuto() == .autoOnly)
+        // A click on Off while it is on goes back to Auto: one pill is always on.
+        #expect(off.togglingOff() == .autoOnly)
+        // Exactly one of: Off, Auto, or one or two tools.
+        for p in [MenuBarPills.hidden, .autoOnly, MenuBarPills.autoOnly.toggling(codex), MenuBarPills.autoOnly.toggling(codex).toggling(grok)] {
+            #expect([p.isOff, p.auto, !p.tools.isEmpty].filter { $0 }.count == 1, "\(p)")
+        }
     }
 
     /// Tab moves the one-number pick: one pill on, whatever was on before.
@@ -161,14 +177,14 @@ import Testing
         let tools = [ToolDisplay(tool: claude, display: fresh), ToolDisplay(tool: grok, display: display(week: 61, read: now.addingTimeInterval(-60), reset: now.addingTimeInterval(86400)))]
         let all: [Tool] = [claude, codex, grok]
         let two = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .tool(claude), right: .tool(grok)), tools: tools, connected: all)
-        #expect(two == "Menu bar: Claude Code 41 percent, Grok 61 percent", "VoiceOver hears: \(two)")
+        #expect(two == "Menu bar: Claude 41 percent, Grok 61 percent", "VoiceOver hears: \(two)")
         let one = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .tool(grok)), tools: tools, connected: all)
         #expect(one == "Menu bar: Grok, 61 percent", "VoiceOver hears: \(one)")
         let auto = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .highest), tools: tools, connected: all)
         #expect(auto.hasPrefix("Menu bar: Highest of my tools") && auto.contains("61 percent"), "VoiceOver hears: \(auto)")
         // A side without numbers says so.
         let dash = MenuBarAnnouncement.text(pills: MenuBarSetup(left: .tool(claude), right: .tool(codex)), tools: tools, connected: all)
-        #expect(dash == "Menu bar: Claude Code 41 percent, Codex has no numbers yet", "VoiceOver hears: \(dash)")
+        #expect(dash == "Menu bar: Claude 41 percent, Codex has no numbers yet", "VoiceOver hears: \(dash)")
     }
 
     /// From the review: every pill in the popover says "Menu Bar", so VoiceOver needs the tool's
@@ -207,7 +223,7 @@ import Testing
             #expect(UIText.isTitleCase(title), "not in Title Case: \(title)")
         }
         for must in ["Tools", "Menu Bar", "Alerts", "General", "About", "Show", "Alert At", "Open at Login", "Widget", "Your Data", "Show How…", "Reveal", "Delete…",
-                     "Connect", "Disconnect", "Update Connection", "Check Again", "Auto", "Auto: Highest", "Settings…", "Quit", "Releases", "Sponsor", "Help", "75%", "90%"] {
+                     "Connect", "Disconnect", "Check Again", "Auto", "Off", "Auto: Highest", "Settings…", "Quit", "Releases", "Sponsor", "Help", "75%", "90%"] {
             #expect(UIText.titles.contains(must), "the list of titles lacks \(must)")
         }
         for tool in Tool.allCases { #expect(UIText.titles.contains(tool.displayName)) }
@@ -218,12 +234,12 @@ import Testing
     @Test func theShortStatusOfEachToolRow() {
         // Current numbers: the checkmark and the time.
         var s = ToolStatusLine.short(tool: codex, status: "Connected", display: fresh)
-        #expect(s.text == "As of 2:42 PM" && s.checkmark && !s.warning && s.detail == nil, "\(s)")
+        #expect(s.text == "As Of 2:42 PM" && s.checkmark && !s.warning && s.detail == nil, "\(s)")
         #expect(s.compact == nil)
         // Read yesterday, limit not reset: still current, with a shorter version for narrow room.
         let yesterday = display(week: 41, read: now.addingTimeInterval(-26 * 3600), reset: now.addingTimeInterval(86400))
         s = ToolStatusLine.short(tool: codex, status: "Connected", display: yesterday)
-        #expect(s.text == "As of Yesterday 12:45 PM" && s.compact == "As of Yesterday" && s.checkmark, "\(s)")
+        #expect(s.text == "As Of Yesterday 12:45 PM" && s.compact == "As Of Yesterday" && s.checkmark, "\(s)")
         // Stale: orange, "Since Jan 2", no checkmark (fix 3 holds).
         s = ToolStatusLine.short(tool: codex, status: "Connected", display: stale)
         #expect(s.text == "Since Jan 2" && !s.checkmark && s.warning, "\(s)")
@@ -261,21 +277,75 @@ import Testing
 
     // MARK: The popover's second line
 
+    /// 1.0.0: every row's second line follows one Title Case pattern, and never says "This week".
     @Test func thePopoverRowsSecondLine() {
-        // Current numbers: the limit and its reset, with a shorter version for narrow room.
-        var s = ToolDisplay.popoverStatus(tool: codex, display: fresh)
-        #expect(!s.warning && s.texts.first == "This week · resets Sun 2:45 PM", "\(s.texts)")
-        #expect(s.texts.count >= 2 && s.texts.last == "resets Sun 2:45 PM")
-        // Stale: the spec's words, in orange, and no reset time.
-        s = ToolDisplay.popoverStatus(tool: codex, display: stale)
+        // Current numbers: "Resets Sun 2:45 PM".
+        var s = ToolDisplay.popoverLine(tool: codex, display: fresh, older: false)
+        #expect(!s.warning && s.texts == ["Resets Sun 2:45 PM"], "\(s.texts)")
+        // The words after "Resets" are capitalized too.
+        let tomorrow = display(week: 12, read: now.addingTimeInterval(-60), reset: date(2027, 1, 15, 1, 0, tz: vegas))
+        #expect(ToolDisplay.popoverLine(tool: claude, display: tomorrow, older: false).texts == ["Resets Tomorrow 1:00 AM"])
+        let today = display(week: 12, read: now.addingTimeInterval(-60), reset: date(2027, 1, 14, 23, 10, tz: vegas))
+        #expect(ToolDisplay.popoverLine(tool: claude, display: today, older: false).texts == ["Resets Today 11:10 PM"])
+        // A reading older than the footer's time: its own time first, in the same grey line.
+        s = ToolDisplay.popoverLine(tool: codex, display: fresh, older: true)
+        #expect(!s.warning && s.texts.first == "As Of 2:42 PM · Resets Sun 2:45 PM", "\(s.texts)")
+        #expect(s.texts.last == "Resets Sun 2:45 PM", "the shortest version drops the reading's time: \(s.texts)")
+        // Stale: orange, since when, and no reset time.
+        s = ToolDisplay.popoverLine(tool: codex, display: stale, older: false)
         #expect(s.warning && s.texts.first == "No New Numbers Since Jan 2", "\(s.texts)")
         #expect(s.texts.allSatisfy { !$0.contains("Jan 9") && !$0.contains("8:21") })
         #expect(s.texts.last == "Since Jan 2")
         // Waiting for its first numbers.
-        s = ToolDisplay.popoverStatus(tool: grok, display: nil)
+        s = ToolDisplay.popoverLine(tool: grok, display: nil, older: false)
         #expect(s.warning && s.texts == ["No Numbers Yet"])
-        for text in ToolDisplay.popoverStatus(tool: codex, display: stale).texts + ToolDisplay.popoverStatus(tool: grok, display: nil).texts {
-            #expect(UIText.isTitleCase(text), "not in Title Case: \(text)")
+        // Every version of every line is in Title Case and none says "This week".
+        let all = [fresh, tomorrow, today, stale, nil].flatMap { d in [false, true].flatMap { ToolDisplay.popoverLine(tool: codex, display: d, older: $0).texts } }
+        for text in all {
+            #expect(UIText.isTitleCase(text) && !text.lowercased().contains("this week") && !text.contains("resets") && !text.contains("As of"), "the line: \(text)")
         }
+        // Orange only without current numbers: an old reading whose limit hasn't reset is not a warning.
+        let old = display(week: 30, read: now.addingTimeInterval(-3 * 86400), reset: now.addingTimeInterval(86400))
+        #expect(!ToolDisplay.popoverLine(tool: grok, display: old, older: true).warning && !ToolDisplay.popoverLine(tool: grok, display: old, older: false).warning)
+    }
+
+    /// 1.0.0: the tool is called "Claude" everywhere in the app. "Claude Code" stays only where
+    /// people are told to open Claude Code or about its status line and settings file.
+    @Test func noUIStringSaysClaudeCode() {
+        #expect(Tool.claudeCode.displayName == "Claude")
+        let tools = [ToolDisplay(tool: claude, display: fresh), ToolDisplay(tool: codex, display: stale)]
+        let all: [Tool] = [claude, codex, grok]
+        var shown: [String] = UIText.titles
+        shown += [UICaptions.toolsFooter, UICaptions.unsigned, UICaptions.hidden, UICaptions.alerts, UICaptions.data, UICaptions.updates, UICaptions.disclaimer,
+                  UICaptions.pillHelp, UICaptions.autoHelp, UICaptions.offHelp, UICaptions.settingsHelp, UICaptions.quitHelp, UICaptions.checkAgainHelp]
+        shown += Tool.allCases.map(UICaptions.pillLabel)
+        for choice in MenuBarChoice.allCases {
+            shown.append(MenuBarState.make(choice: choice, tools: tools, connected: all).tooltip)
+            shown.append(MenuBarAnnouncement.text(pills: MenuBarSetup(left: choice), tools: tools, connected: all))
+        }
+        shown.append(MenuBarState.make(setup: MenuBarSetup(left: .tool(claude), right: .tool(codex)), tools: tools, connected: all).tooltip)
+        shown += WatcherSummary.lines(tools: all, status: [claude: .watching, codex: .problem(WatcherSummary.codexStopped), grok: .watching]).map(\.text)
+        shown += WatcherSummary.lines(tools: [claude], status: [claude: .problem("the data folder can't be read")]).map(\.text)
+        shown += MenuBarSetup(left: .tool(claude)).notConnectedNotes(connected: [codex])
+        for status in ["Connected", "Not connected", "Connected, but to a copy of Wiggleroom in another place. Click Connect."] {
+            for d in [fresh, stale, nil] {
+                let s = ToolStatusLine.short(tool: claude, status: status, display: d, needsAttention: status.hasPrefix("Connected, but"))
+                shown.append(s.text)
+                shown += ToolDisplay.popoverLine(tool: claude, display: d, older: true).texts
+            }
+        }
+        let usage = UsageSnapshot(updatedAt: now, limits: [LimitWindow(id: "seven_day", usedPercent: 96, resetsAt: now.addingTimeInterval(86400))])
+        for alert in AlertPlanner.evaluate(tools: [ToolSnapshot(tool: claude, usage: usage)], settings: .default, record: AlertRecord(), now: now).alerts {
+            shown += [alert.title, alert.body(context: ctx)]
+        }
+        #expect(shown.count >= 70, "only \(shown.count) strings were gathered")
+        #expect(shown.contains { $0.contains("Claude") }, "nothing names Claude at all: is the gathering right?")
+        for text in shown { #expect(!text.contains("Claude Code"), "still says Claude Code: \(text)") }
+        // "Update Connection" is gone too: the button is Connect.
+        for text in shown + UICaptions.all { #expect(!text.contains("Update Connection"), "still says Update Connection: \(text)") }
+        #expect(ToolStatusLine.claudeCode(.connected(StatuslineCommand(executablePath: "/zz/elsewhere", previous: nil)), elsewhere: true).status.hasSuffix("Click Connect."))
+        // The places that keep the full name tell people to open Claude Code, or are about its
+        // status line and settings file.
+        for kept in [Tool.claudeCode.waitingNote, UICaptions.disconnectQuestion, UICaptions.deleteMessage] { #expect(kept.contains("Claude Code")) }
     }
 }

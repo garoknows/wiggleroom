@@ -166,7 +166,11 @@ struct SmallUsage: View {
             VStack(alignment: .leading, spacing: toolName == nil ? 4 : 2) {
                 if let toolName {
                     Text(toolName).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(row.title).font(.system(size: 11)).foregroundStyle(palette.secondary).lineLimit(1)
+                    // The weekly limit is the one everybody expects here, so it isn't named
+                    // (1.0.0: "This week" is dropped). Any other limit still says which it is.
+                    if row.id != LimitKind.weekly {
+                        Text(row.title).font(.system(size: 11)).foregroundStyle(palette.secondary).lineLimit(1)
+                    }
                 } else {
                     Text(row.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary)
                 }

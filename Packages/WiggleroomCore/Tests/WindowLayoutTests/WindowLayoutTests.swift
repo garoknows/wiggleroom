@@ -61,7 +61,7 @@ import WiggleroomWindows
         let three = PreviewStates.threeTools()
         #expect(Set(three.toolDisplays.map(\.tool)) == [.claudeCode, .codex, .grok])
         #expect(three.connectedTools == [.claudeCode, .codex, .grok])
-        #expect(three.watcherLines == [WatcherLine(text: "Watching Claude Code, Codex and Grok", ok: true)])
+        #expect(three.watcherLines == [WatcherLine(text: "Watching Claude, Codex and Grok", ok: true)])
         // Connected, no numbers yet: a connected tool, but not one with numbers.
         let waiting = PreviewStates.threeTools(grok: nil)
         #expect(Set(waiting.toolDisplays.map(\.tool)) == [.claudeCode, .codex])
@@ -71,12 +71,12 @@ import WiggleroomWindows
         two.grokConnected = false
         #expect(Set(two.toolDisplays.map(\.tool)) == [.claudeCode, .codex])
         #expect(two.connectedTools == [.claudeCode, .codex])
-        #expect(two.watcherLines == [WatcherLine(text: "Watching Claude Code and Codex", ok: true)])
+        #expect(two.watcherLines == [WatcherLine(text: "Watching Claude and Codex", ok: true)])
         // Connected but its folder can't be watched: the footer says so.
         let lost = PreviewStates.threeTools()
         lost.grokWatching = false
         #expect(lost.watcherLines == [WatcherLine(text: "Not watching Grok: \(WatcherSummary.folderMissing)", ok: false),
-                                      WatcherLine(text: "Watching Claude Code and Codex", ok: true)])
+                                      WatcherLine(text: "Watching Claude and Codex", ok: true)])
     }
 
 }

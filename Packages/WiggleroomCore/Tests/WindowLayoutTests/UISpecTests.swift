@@ -31,6 +31,7 @@ import WiggleroomWindows
         let missing = PreviewStates.threeTools(grok: nil); missing.grokConnected = false; missing.grokInstalled = false; missing.grokStatusText = GrokStatusText.notFound
         let unreadable = PreviewWindowModel(connection: .unreadable(.unreadableFile("zz-invented-reason: the settings file can't be read")), display: nil)
         let two = PreviewStates.threeTools(); two.menuBarPills = MenuBarPills.autoOnly.toggling(.claudeCode).toggling(.grok)
+        let offBar = PreviewStates.threeTools(); offBar.menuBarPills = .hidden
         let hidden = PreviewStates.threeTools(); hidden.menuBarPills = .hidden
         let quiet = PreviewStates.threeTools(); quiet.alerts = AlertSettings(enabled: false, thresholds: [75, 90])
         let old = PreviewStates.threeTools(); old.codexDisplay = PreviewStates.codexOld
@@ -48,7 +49,7 @@ import WiggleroomWindows
         worst.menuBarPills = .hidden
         return [("the worst mix", worst), ("nothing connected", none), ("three tools", PreviewStates.threeTools()), ("codex stale", stale), ("grok waiting", waiting),
                 ("claude code waiting", first), ("app moved", moved), ("codex not watched", lost), ("grok not found", missing),
-                ("settings unreadable", unreadable), ("two pills", two), ("menu bar hidden", hidden), ("alerts off", quiet), ("codex old", old),
+                ("settings unreadable", unreadable), ("two pills", two), ("menu bar hidden", hidden), ("menu bar off", offBar), ("alerts off", quiet), ("codex old", old),
                 ("codex read yesterday", yesterday), ("no plan limits and a format change", limits)]
             + PreviewStates.models().filter { ["connected", "unsigned-alerts-off", "two-tools", "codex-not-found"].contains($0.0) }
     }
@@ -190,7 +191,7 @@ import WiggleroomWindows
                     .replacingOccurrences(of: " (on)", with: "").replacingOccurrences(of: " (off, greyed)", with: "")
                 let words = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 11)]).size().width
                 #expect(c.frame.width >= words - 0.5, "Settings (\(name)): \(c.name) is \(c.frame.width) wide but its title needs \(words)")
-                if rows.contains(where: { ["Claude Code", "Codex", "Grok", "Widget", "Your Data", "Notifications Are Off", "Menu Bar Item Hidden"].contains($0.name) && c.name.hasPrefix($0.name + ": ") }) {
+                if rows.contains(where: { ["Claude", "Codex", "Grok", "Widget", "Your Data", "Notifications Are Off", "Menu Bar Item Hidden"].contains($0.name) && c.name.hasPrefix($0.name + ": ") }) {
                     // A bordered button also needs room for its border on both sides (5 points each
                     // is what a small button gives a title that sets its own width).
                     #expect(c.frame.width >= words + 9, "Settings (\(name)): the button \(c.name) is \(c.frame.width) wide for a title of \(words)")
@@ -199,7 +200,7 @@ import WiggleroomWindows
             // A status shows its words, not just its sign, in every usual state.
             // (The one exception: a row with two buttons, Check Again and Disconnect, has room
             // for the sign only. The line under the list says what is wrong.)
-            for tool in ["Claude Code", "Codex", "Grok"] where frames(r, "settings: control \(tool): ").count == 1 {
+            for tool in ["Claude", "Codex", "Grok"] where frames(r, "settings: control \(tool): ").count == 1 {
                 #expect(r.frames["settings: status words \(tool)"] != nil, "Settings (\(name)): the \(tool) row shows only a sign")
             }
             for tool in ["Codex", "Grok"] where frames(r, "settings: control \(tool): ").count == 2 {
@@ -216,15 +217,41 @@ import WiggleroomWindows
         }
     }
 
+    /// 1.0.0: every button on the right of a section is one width. In Tools, Connect, Disconnect
+    /// and Check Again match in every state. In General, Show How… is exactly as wide as Reveal
+    /// and Delete… together with the gap between them, so their edges line up.
+    @Test(arguments: schemes)
+    func buttonsInASectionShareOneWidth(dark: Bool) throws {
+        var toolWidths: Set<CGFloat> = [], seen: Set<String> = []
+        for (name, model) in Self.states() {
+            let r = settings(model, dark: dark)
+            for tool in ["Claude", "Codex", "Grok"] {
+                for b in frames(r, "settings: control \(tool): ") { toolWidths.insert((b.frame.width * 2).rounded() / 2); seen.insert(b.name) }
+            }
+            #expect(toolWidths.count == 1, "Settings (\(name)): the Tools buttons have the widths \(toolWidths.sorted())")
+            let how = try #require(r.frames["settings: control Widget: Show How…"]), reveal = try #require(r.frames["settings: control Your Data: Reveal"])
+            let delete = try #require(r.frames["settings: control Your Data: Delete…"])
+            #expect(abs(reveal.width - delete.width) <= 0.5, "Settings (\(name)): Reveal is \(reveal.width) wide and Delete… \(delete.width)")
+            #expect(abs(how.width - (delete.maxX - reveal.minX)) <= 0.5, "Settings (\(name)): Show How… is \(how.width) wide, Reveal and Delete… together \(delete.maxX - reveal.minX)")
+            #expect(abs(how.minX - reveal.minX) <= 0.5 && abs(how.maxX - delete.maxX) <= 0.5, "Settings (\(name)): Show How… spans \(how.minX)...\(how.maxX), Reveal and Delete… \(reveal.minX)...\(delete.maxX)")
+            // The other single buttons (Quit while the item is hidden, Open Settings) match Show How….
+            for other in ["settings: control Menu Bar Item Hidden: Quit", "settings: control Notifications Are Off: Open Settings"] {
+                if let f = r.frames[other] { #expect(abs(f.width - how.width) <= 0.5 && abs(f.minX - how.minX) <= 0.5, "Settings (\(name)): \(other) is \(f.width) wide") }
+            }
+        }
+        #expect(seen.isSuperset(of: ["Connect", "Disconnect", "Check Again"]), "the states showed only \(seen.sorted())")
+        #expect(!seen.contains("Update Connection"))
+    }
+
     /// The sections, their order and their rows are the spec's.
     @Test func settingsHasTheSpecsSectionsAndRows() throws {
         let r = settings(PreviewStates.threeTools())
         let headers = frames(r, "settings: header ").sorted { $0.frame.minY < $1.frame.minY }.map(\.name)
         #expect(headers == ["Tools", "Menu Bar", "Alerts", "General", "About"], "the sections are \(headers)")
         let rows = frames(r, "settings: row ").sorted { $0.frame.minY < $1.frame.minY }.map(\.name)
-        #expect(rows == ["Claude Code", "Codex", "Grok", "Show", "Alert At", "Open at Login", "Widget", "Your Data", "Wiggleroom"], "the rows are \(rows)")
+        #expect(rows == ["Claude", "Codex", "Grok", "Show", "Alert At", "Open at Login", "Widget", "Your Data", "Wiggleroom"], "the rows are \(rows)")
         let controls = Set(frames(r, "settings: control ").map(\.name))
-        for must in ["Claude Code: Disconnect", "Codex: Disconnect", "Grok: Disconnect", "Show: Claude Code", "Show: Codex", "Show: Grok", "Show: Auto (on)",
+        for must in ["Claude: Disconnect", "Codex: Disconnect", "Grok: Disconnect", "Show: Claude", "Show: Codex", "Show: Grok", "Show: Auto (on)", "Show: Off",
                      "Alert At: 75%", "Alert At: 90% (on)", "Open at Login: switch", "Widget: Show How…", "Your Data: Reveal", "Your Data: Delete…",
                      "Wiggleroom: Releases", "Wiggleroom: Sponsor", "Wiggleroom: Help"] {
             #expect(controls.contains(must), "Settings lacks the control \(must): \(controls.sorted())")
@@ -233,12 +260,12 @@ import WiggleroomWindows
         for gone in ["Quit", "Quit Wiggleroom", "One number", "Two numbers", "Show in the menu bar"] {
             #expect(!controls.contains { $0.hasSuffix(": \(gone)") } && !rows.contains(gone), "Settings still has \(gone)")
         }
-        #expect(controls.count == 16, "Settings has \(controls.count) controls: \(controls.sorted())")
+        #expect(controls.count == 17, "Settings has \(controls.count) controls: \(controls.sorted())")
         // One button per tool row. The one exception (from the review): a connected tool that
         // isn't being watched, or wasn't found, has Check Again and still has Disconnect.
         for (name, model) in Self.states() {
             let s = settings(model)
-            for tool in ["Claude Code", "Codex", "Grok"] {
+            for tool in ["Claude", "Codex", "Grok"] {
                 let buttons = frames(s, "settings: control \(tool): ").map(\.name)
                 if buttons.contains("Check Again"), (tool == "Codex" ? model.codexConnected : model.grokConnected) {
                     #expect(Set(buttons) == ["Check Again", "Disconnect"], "Settings (\(name)): the \(tool) row has \(buttons)")
@@ -256,23 +283,31 @@ import WiggleroomWindows
         // A checkmark never loses its mark to make room: a tool read yesterday keeps the sign and says the day.
         for (name, model) in Self.states() {
             let s = settings(model)
-            for tool in ["Claude Code", "Codex", "Grok"] where s.frames["settings: connected mark \(tool)"] != nil {
+            for tool in ["Claude", "Codex", "Grok"] where s.frames["settings: connected mark \(tool)"] != nil {
                 let mark = try #require(s.frames["settings: connected mark \(tool)"]), words = try #require(s.frames["settings: status words \(tool)"])
                 #expect(mark.width >= words.width + 12, "Settings (\(name)): the \(tool) row's checkmark is missing beside its words (\(mark.width) for \(words.width))")
             }
         }
         // The buttons a state needs are there (L185: a row that says to click a button has it).
         let moved = PreviewStates.threeTools(); moved.connectedElsewhere = true
-        #expect(settings(moved).frames["settings: control Claude Code: Update Connection"] != nil)
+        // (1.0.0: the button for a moved app is plain "Connect"; "Update Connection" is gone.)
+        let movedSettings = settings(moved)
+        #expect(movedSettings.frames["settings: control Claude: Connect"] != nil && !movedSettings.frames.keys.contains { $0.contains("Update Connection") })
         let lost = PreviewStates.threeTools(); lost.codexWatching = false; lost.codexStatusText = "Connected, but not watching. Click Check Again."
         #expect(settings(lost).frames["settings: control Codex: Check Again"] != nil)
         let none = settings(PreviewWindowModel(connection: .notConnected(hasOtherStatusLine: false), display: nil))
-        #expect(none.frames["settings: control Claude Code: Connect"] != nil)
+        #expect(none.frames["settings: control Claude: Connect"] != nil)
         // With the menu bar item hidden there is no popover to quit from, so Settings offers it.
         let hidden = PreviewStates.threeTools(); hidden.menuBarPills = .hidden
         let h = settings(hidden)
         #expect(h.frames["settings: control Menu Bar Item Hidden: Quit"] != nil, "with the menu bar item hidden, Settings has no Quit: \(frames(h, "settings: control ").map(\.name))")
-        #expect(!frames(h, "settings: control Show: ").contains { $0.name.hasSuffix("(on)") })
+        // 1.0.0: hidden is the Off pill, and it is the only pill on.
+        #expect(frames(h, "settings: control Show: ").filter { $0.name.hasSuffix("(on)") }.map(\.name) == ["Off (on)"], "with the item hidden the pills are \(frames(h, "settings: control Show: ").map(\.name))")
+        // The five pills, in this order, left to right.
+        let order = frames(r, "settings: control Show: ").sorted { $0.frame.minX < $1.frame.minX }.map { $0.name.replacingOccurrences(of: " (on)", with: "") }
+        #expect(order == ["Claude", "Codex", "Grok", "Auto", "Off"], "the pills are \(order)")
+        // The Quit row is there only while the item is hidden.
+        #expect(r.frames["settings: control Menu Bar Item Hidden: Quit"] == nil)
     }
 
     // MARK: Consistency: the popover
@@ -283,10 +318,10 @@ import WiggleroomWindows
             model.popoverWillOpen()
             let r = popover(model, dark: dark)
             let tools = model.connectedTools.map(\.rawValue)
-            // One row per connected tool, in list order, always: Claude Code, Codex, Grok.
+            // One row per connected tool, in list order, always: Claude, Codex, Grok.
             let rows = frames(r, "popover: row ").sorted { $0.frame.minY < $1.frame.minY }.map(\.name)
             #expect(rows == Tool.allCases.map(\.rawValue).filter(tools.contains), "the popover (\(name)) lists \(rows)")
-            let names = frames(r, "popover: name "), pills = frames(r, "popover: pill ").filter { !$0.name.hasPrefix("auto") }
+            let names = frames(r, "popover: name "), pills = frames(r, "popover: check ").filter { !$0.name.hasPrefix("auto") }
             let bars = frames(r, "popover: bar "), percents = frames(r, "popover: percent "), statuses = frames(r, "popover: status ")
             #expect(names.count == tools.count && pills.count == tools.count && bars.count == tools.count && percents.count == tools.count && statuses.count == tools.count,
                     "the popover (\(name)): \(names.count) names, \(pills.count) pills, \(bars.count) bars, \(percents.count) percents, \(statuses.count) statuses for \(tools.count) tools")
@@ -300,11 +335,13 @@ import WiggleroomWindows
                 let n = try #require(r.frames["popover: name \(tool)"]), pct = try #require(r.frames["popover: percent \(tool)"])
                 let pill = try #require(pills.first { $0.name.hasPrefix(tool) }).frame, row = try #require(r.frames["popover: row \(tool)"])
                 #expect(abs(n.midY - pct.midY) <= 2, "the popover (\(name)): \(tool)'s percent isn't on its name's line")
-                #expect(pct.maxX <= pill.minX - 7.5 && n.maxX <= pct.minX, "the popover (\(name)): \(tool)'s name, percent and pill overlap")
+                #expect(pct.maxX <= pill.minX - 7.5 && n.maxX <= pct.minX, "the popover (\(name)): \(tool)'s name, percent and checkbox overlap")
+                // 1.0.0: the title line is only the name and the percent.
+                #expect(r.frames["popover: older \(tool)"] == nil, "the popover (\(name)): \(tool) has a time on its title line")
                 #expect(pill.minY >= row.minY - 0.5 && pill.maxY <= row.maxY + 0.5, "the popover (\(name)): \(tool)'s pill isn't on its row")
             }
             // The footer: "As of" on the left, Auto: Highest on the right, then two equal buttons.
-            let auto = try #require(frames(r, "popover: pill auto").first, "the popover (\(name)) has no Auto pill").frame
+            let auto = try #require(frames(r, "popover: check auto").first, "the popover (\(name)) has no Auto checkbox").frame
             #expect(abs(auto.maxX - 268) <= 0.5)
             if let asOf = r.frames["popover: as of"] { #expect(abs(asOf.minX - 12) <= 0.5 && abs(asOf.midY - auto.midY) <= 2 && asOf.maxX <= auto.minX) }
             let s = try #require(r.frames["popover: settings button"]), q = try #require(r.frames["popover: quit button"])
@@ -321,10 +358,27 @@ import WiggleroomWindows
         let stale = PreviewStates.threeTools(); stale.codexDisplay = PreviewStates.codexStale
         var r = popover(stale)
         #expect(r.frames["popover: warning codex"] != nil && r.frames["popover: warning claude-code"] == nil && r.frames["popover: warning grok"] == nil)
-        // (The stale tool has no time of its own beside its name either: its second line says since when.)
-        #expect(r.frames["popover: older codex"] == nil, "the stale tool also shows a time of its own")
+        // 1.0.0: orange only without current numbers. A tool with an old reading whose limit
+        // hasn't reset has nothing orange or amber anywhere: not its line, not the footer's time.
+        func orange(_ r: WindowHarness.Result) throws -> Int {
+            let rep = try #require(r.image)
+            var n = 0
+            for y in 0..<rep.pixelsHigh {
+                for x in 0..<rep.pixelsWide {
+                    guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.alphaComponent > 0.5 else { continue }
+                    if c.redComponent > 0.85, c.greenComponent > 0.4, c.greenComponent < 0.8, c.blueComponent < 0.3 { n += 1 }
+                }
+            }
+            return n
+        }
         let behind = PreviewStates.threeTools(); behind.codexDisplay = PreviewStates.codexOld
-        #expect(popover(behind).frames["popover: older codex"] != nil, "a current tool that is behind the others doesn't show its own time")
+        let veryOld = PreviewStates.threeTools(); veryOld.display = PreviewStates.codexOld; veryOld.codexDisplay = PreviewStates.codexOld; veryOld.grokDisplay = PreviewStates.grokOld
+        for (what, model) in [("one tool behind", behind), ("every reading old", veryOld), ("all current", PreviewStates.threeTools())] {
+            let p = popover(model)
+            #expect(!p.frames.keys.contains { $0.hasPrefix("popover: warning ") }, "\(what): a tool with current numbers is marked as a warning")
+            #expect(try orange(p) == 0, "\(what): something in the popover is orange")
+        }
+        #expect(try orange(popover(stale)) > 40, "the stale tool's line isn't orange")
         #expect(r.frames["popover: as of"] != nil)
         #expect(!r.frames.keys.contains { $0.hasPrefix("popover: watcher problem") })
         r = popover(PreviewStates.threeTools(grok: nil))
@@ -344,12 +398,13 @@ import WiggleroomWindows
         Set(frames(r, prefix).filter { $0.name.hasSuffix(" (on)") }.map { String($0.name.dropLast(5)) })
     }
 
-    /// Settings' Show pills and the popover's Menu Bar pills show the same thing, from the
-    /// same value, after every click.
-    @Test func thePillsInSettingsMirrorThePopover() throws {
+    /// Settings' Show pills and the popover's checkboxes show the same thing, from the same
+    /// value, after every click. 1.0.0: the popover has a checkbox on each row and one for Auto;
+    /// Settings has a fifth pill, Off, which hides the menu bar item.
+    @Test func thePillsInSettingsMirrorThePopoversCheckboxes() throws {
         let m = PreviewStates.threeTools()
         func check(_ expected: Set<Tool>, auto: Bool, _ what: String) {
-            let s = on(settings(m), "settings: control Show: "), p = on(popover(m), "popover: pill ")
+            let s = on(settings(m), "settings: control Show: "), p = on(popover(m), "popover: check ")
             let names = Set(expected.map(\.displayName)).union(auto ? ["Auto"] : []), raws = Set(expected.map(\.rawValue)).union(auto ? ["auto"] : [])
             #expect(s == names, "\(what): Settings shows \(s.sorted())")
             #expect(p == raws, "\(what): the popover shows \(p.sorted())")
@@ -357,20 +412,37 @@ import WiggleroomWindows
         check([], auto: true, "to start with")
         m.toggleMenuBarPill(.grok); check([.grok], auto: false, "Grok on")
         #expect(m.menuBarSetup == MenuBarSetup(left: .tool(.grok)))
-        m.toggleMenuBarPill(.claudeCode); check([.claudeCode, .grok], auto: false, "Claude Code on too")
+        m.toggleMenuBarPill(.claudeCode); check([.claudeCode, .grok], auto: false, "Claude on too")
         #expect(m.menuBarSetup == MenuBarSetup(left: .tool(.claudeCode), right: .tool(.grok)))
-        m.toggleMenuBarPill(.codex); check([.claudeCode, .codex], auto: false, "a third pill")
-        m.toggleMenuBarPill(.codex); m.toggleMenuBarPill(.claudeCode); check([], auto: true, "the last pill off")
-        m.toggleMenuBarPill(.codex); m.toggleAutoPill(canHide: false); check([], auto: true, "Auto on")
-        m.toggleAutoPill(canHide: false); check([], auto: true, "Auto clicked again in the popover")
-        #expect(m.showMenuBar)
-        m.toggleAutoPill(canHide: true)
-        #expect(!m.showMenuBar && on(settings(m), "settings: control Show: ").isEmpty, "Auto clicked off in Settings should hide the menu bar item")
+        m.toggleMenuBarPill(.codex); check([.claudeCode, .codex], auto: false, "a third one")
+        m.toggleMenuBarPill(.codex); m.toggleMenuBarPill(.claudeCode); check([], auto: true, "the last one off")
+        m.toggleMenuBarPill(.codex); m.toggleAuto(); check([], auto: true, "Auto on")
+        // Auto clicked while it is on stays on, in the popover and in Settings alike.
+        m.toggleAuto(); check([], auto: true, "Auto clicked again")
+        #expect(m.showMenuBar, "a click on Auto hid the menu bar item")
+        // Off hides the item, and Settings shows Off as the one pill that is on.
+        m.toggleOff()
+        #expect(!m.showMenuBar, "Off didn't hide the menu bar item")
+        #expect(on(settings(m), "settings: control Show: ") == ["Off"], "with Off, Settings shows \(on(settings(m), "settings: control Show: ").sorted())")
+        // Any other pill shows the item again.
         m.toggleMenuBarPill(.grok)
         #expect(m.showMenuBar && m.menuBarSetup == MenuBarSetup(left: .tool(.grok)))
-        // A tool that isn't connected has no pill to click in Settings (it is greyed) and no row in the popover.
+        check([.grok], auto: false, "back from Off")
+        m.toggleOff(); m.toggleAuto()
+        #expect(m.showMenuBar); check([], auto: true, "Auto from Off")
+        // A tool that isn't connected has a greyed pill in Settings and no row in the popover.
         let two = PreviewStates.threeTools(); two.grokConnected = false; two.grokStatusText = "Not connected"
         #expect(settings(two).frames["settings: control Show: Grok (off, greyed)"] != nil, "\(frames(settings(two), "settings: control Show: ").map(\.name))")
+        // The popover has checkboxes, not pills, and no long tooltip on them.
+        let p = popover(PreviewStates.threeTools())
+        #expect(!p.frames.keys.contains { $0.hasPrefix("popover: pill ") }, "the popover still has pills: \(p.frames.keys.filter { $0.contains("pill") })")
+        #expect(frames(p, "popover: check ").count == 4)
+        let row = try Self.source(Self.viewFiles[2]), view = try Self.source(Self.viewFiles[1])
+        #expect(row.contains(".toggleStyle(.checkbox)") && view.contains(".toggleStyle(.checkbox)"))
+        #expect(!row.contains(" Pill(") && !view.contains(" Pill(") && !row.contains(".help(") && !row.contains("pillKeysHelp"), "the popover's rows still have a pill or a tooltip")
+        // Settings calls the tested actions for Auto and Off.
+        let settingsSource = try Self.source(Self.viewFiles[0])
+        #expect(settingsSource.contains("model.toggleAuto()") && settingsSource.contains("model.toggleOff()") && view.contains("model.toggleAuto()") && !view.contains("toggleOff"))
     }
 
     @Test func theAlertPillsReplaceTheSwitches() {
@@ -419,11 +491,11 @@ import WiggleroomWindows
         #expect(m.popoverCursor == nil, "a row has the cursor before any key is pressed")
         var said: [String] = []
         func press(_ a: PopoverKeyAction) { PopoverKeys.perform(a, on: m, openSettings: {}, close: {}, announce: { said.append($0) }) }
-        // Tab from Auto: Claude Code, then Grok (Codex has no current numbers), then Auto again.
+        // Tab from Auto: Claude, then Grok (Codex has no current numbers), then Auto again.
         var seen: [MenuBarSetup] = []
         for _ in 0..<4 { press(.pick(forward: true)); seen.append(m.menuBarSetup) }
         #expect(seen == [MenuBarSetup(left: .tool(.claudeCode)), MenuBarSetup(left: .tool(.grok)), MenuBarSetup(left: .highest), MenuBarSetup(left: .tool(.claudeCode))], "Tab went through \(seen)")
-        #expect(said.count == 4 && said[0].contains("Claude Code") && !said.contains { $0.contains("Codex") }, "VoiceOver heard \(said)")
+        #expect(said.count == 4 && said[0].contains("Claude") && !said.contains { $0.contains("Codex") }, "VoiceOver heard \(said)")
         // From the review: after Space, VoiceOver hears every number the menu bar now shows,
         // and nothing when the press changed nothing.
         do {
@@ -432,7 +504,7 @@ import WiggleroomWindows
             func space() { PopoverKeys.perform(.toggle, on: v, openSettings: {}, close: {}, announce: { heard.append($0) }) }
             v.popoverCursor = .tool(.claudeCode); space()
             v.popoverCursor = .tool(.grok); space()
-            #expect(heard.count == 2 && heard[1].contains("Claude Code") && heard[1].contains("Grok"), "VoiceOver heard \(heard)")
+            #expect(heard.count == 2 && heard[1].contains("Claude") && heard[1].contains("Grok"), "VoiceOver heard \(heard)")
             v.menuBarPills = .autoOnly; v.popoverCursor = .highest; heard = []
             space()
             #expect(heard.isEmpty, "Space on the Auto pill that is already on announced \(heard)")
@@ -493,7 +565,8 @@ import WiggleroomWindows
                 }
             }
         }
-        for file in Self.viewFiles.prefix(3) { #expect(try Self.source(file).contains("UIText."), "\(file) doesn't use the tested titles") }
+        for file in Self.viewFiles.prefix(2) { #expect(try Self.source(file).contains("UIText."), "\(file) doesn't use the tested titles") }
+        #expect(try Self.source(Self.viewFiles[2]).contains("ToolDisplay.popoverLine(") && (try Self.source(Self.viewFiles[2]).contains("UICaptions.")))
         #expect(checked >= 0)
         // From the review: the helpers that take a title are scanned too.
         for file in Self.viewFiles {
@@ -507,7 +580,7 @@ import WiggleroomWindows
         }
         // The pills name their tool for VoiceOver, only a stopped watcher warns, the setup
         // window's alert switch is the 90% pill, and the window titles are the tested ones.
-        #expect(try Self.source(Self.viewFiles[2]).contains("label: UICaptions.pillLabel(tool)"))
+        #expect(try Self.source(Self.viewFiles[2]).contains(".accessibilityLabel(UICaptions.pillLabel(tool))"))
         #expect(try Self.source(Self.viewFiles[1]).contains("model.watcherLines.filter(\\.stopped)") && (try Self.source(Self.viewFiles[0]).contains("model.watcherLines.filter(\\.stopped)")))
         // A stopped watcher gets its line in Settings, unless that tool's row already explains itself.
         let lostWatcher = PreviewStates.threeTools(); lostWatcher.codexWatching = false; lostWatcher.codexStatusText = "Connected, but not watching. Click Check Again."
@@ -515,10 +588,6 @@ import WiggleroomWindows
         #expect(try Self.source("Packages/WiggleroomCore/Sources/WiggleroomWindows/SetupView.swift").contains("model.alerts.setting(90, on: $0)"))
         let delegate = try Self.source("App/Sources/AppDelegate.swift")
         #expect(delegate.contains("title: UIText.settingsWindow") && delegate.contains("title: UIText.setupWindow"))
-        // (Found by a planted bug: nothing checked which Auto pill may hide the menu bar item.)
-        // Only Settings' Auto pill can turn the last pill off; the popover's can't.
-        #expect(try Self.source(Self.viewFiles[0]).contains("model.toggleAutoPill(canHide: true)") && !(try Self.source(Self.viewFiles[0]).contains("canHide: false")))
-        #expect(try Self.source(Self.viewFiles[1]).contains("model.toggleAutoPill(canHide: false)") && !(try Self.source(Self.viewFiles[1]).contains("canHide: true")))
         // Sizes: small controls, and text of 11 to 13 points only.
         for file in Self.viewFiles {
             let text = try Self.source(file)
@@ -630,7 +699,7 @@ import WiggleroomWindows
             let text = try Self.source(file)
             #expect(text.contains(".focusable(false)") || text.contains("focusable: false"), "\(file) lets a control take the keyboard focus")
             // Every button and pill in it: none is left focusable.
-            let controls = text.components(separatedBy: "Button(").count - 1 + text.components(separatedBy: " Pill(").count - 1
+            let controls = text.components(separatedBy: "Button(").count - 1 + text.components(separatedBy: " Pill(").count - 1 + text.components(separatedBy: "Toggle(").count - 1
             let quiet = text.components(separatedBy: ".focusable(false)").count - 1 + text.components(separatedBy: "focusable: false").count - 1
             #expect(controls >= 1 && quiet == controls, "\(file) has \(controls) buttons and pills, \(quiet) of them kept out of the keyboard focus")
         }

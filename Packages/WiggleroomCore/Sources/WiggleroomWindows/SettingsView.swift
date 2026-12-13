@@ -92,11 +92,10 @@ extension SettingsView {
         SettingsSection(UIText.tools) {
             ToolRow(tool: .claudeCode, status: claudeShort, note: claude.note) {
                 if model.isConnected && !model.connectedElsewhere {
-                    SettingsButton(UIText.disconnect, row: Tool.claudeCode.displayName) { confirmDisconnect = true }
+                    SettingsButton(UIText.disconnect, row: Tool.claudeCode.displayName, width: WindowSizes.toolsButtonWidth) { confirmDisconnect = true }
                 } else {
-                    // ("Update Connection" is the one title longer than the buttons' width: it gets its own.)
-                    SettingsButton(model.connectedElsewhere ? UIText.updateConnection : UIText.connect, row: Tool.claudeCode.displayName,
-                                   width: model.connectedElsewhere ? nil : WindowSizes.settingsButtonWidth, prominent: true) {
+                    // (Also when the app was moved: connecting again points the setting at this copy.)
+                    SettingsButton(UIText.connect, row: Tool.claudeCode.displayName, width: WindowSizes.toolsButtonWidth, prominent: true) {
                         model.connect()
                         report()
                     }
@@ -137,19 +136,20 @@ extension SettingsView {
         if connected && (status.text == UIText.notWatching || status.text == UIText.notFound) {
             // The row's words ask for Check Again, and the tool can still be disconnected.
             HStack(spacing: 8) {
-                SettingsButton(UIText.checkAgain, row: tool.displayName, width: nil, action: check).help(UICaptions.checkAgainHelp)
-                SettingsButton(UIText.disconnect, row: tool.displayName, width: nil, action: disconnect)
+                SettingsButton(UIText.checkAgain, row: tool.displayName, width: WindowSizes.toolsButtonWidth, action: check).help(UICaptions.checkAgainHelp)
+                SettingsButton(UIText.disconnect, row: tool.displayName, width: WindowSizes.toolsButtonWidth, action: disconnect)
             }
         } else if connected {
-            SettingsButton(UIText.disconnect, row: tool.displayName, action: disconnect)
+            SettingsButton(UIText.disconnect, row: tool.displayName, width: WindowSizes.toolsButtonWidth, action: disconnect)
         } else if installed {
-            SettingsButton(UIText.connect, row: tool.displayName, prominent: true, action: connect)
+            SettingsButton(UIText.connect, row: tool.displayName, width: WindowSizes.toolsButtonWidth, prominent: true, action: connect)
         } else {
-            SettingsButton(UIText.checkAgain, row: tool.displayName, action: check).help(UICaptions.checkAgainHelp)
+            SettingsButton(UIText.checkAgain, row: tool.displayName, width: WindowSizes.toolsButtonWidth, action: check).help(UICaptions.checkAgainHelp)
         }
     }
 
-    /// "Show" with one pill per tool and Auto. They are the popover's pills, with the same rules.
+    /// "Show" with five pills: Claude, Codex, Grok, Auto and Off. The first four are the
+    /// popover's checkboxes, with the same rules. Off hides the menu bar item.
     @ViewBuilder var menuBar: some View {
         let pills = model.menuBarPills
         SettingsSection(UIText.menuBar) {
@@ -165,12 +165,16 @@ extension SettingsView {
                     }
                     Pill(UIText.auto, isOn: pills.auto, help: UICaptions.autoHelp,
                          probe: "settings: control \(UIText.show): \(UIText.auto)" + (pills.auto ? " (on)" : "")) {
-                        model.toggleAutoPill(canHide: true)
+                        model.toggleAuto()
+                    }
+                    Pill(UIText.off, isOn: pills.isOff, help: UICaptions.offHelp,
+                         probe: "settings: control \(UIText.show): \(UIText.off)" + (pills.isOff ? " (on)" : "")) {
+                        model.toggleOff()
                     }
                 }
             }
-            if !pills.isShown {
-                // With every pill off there is no menu bar item, and so no list to quit from.
+            if pills.isOff {
+                // With Off there is no menu bar item, and so no list to quit from.
                 SettingsRow(UIText.notInMenuBar, help: UICaptions.hidden) {
                     SettingsButton(UIText.quit, row: UIText.notInMenuBar) { model.quit() }.help(UICaptions.quitHelp)
                 }
@@ -215,10 +219,10 @@ extension SettingsView {
                 SettingsButton(UIText.showHow, row: UIText.widget, action: openSetup)
             }
             SettingsRow(UIText.yourData, help: UICaptions.data) {
-                // Two small buttons side by side, each as wide as its title needs.
+                // Two buttons of one width, together exactly as wide as Show How… above them.
                 HStack(spacing: 8) {
-                    SettingsButton(UIText.reveal, row: UIText.yourData, width: nil) { model.revealDataFile() }
-                    SettingsButton(UIText.delete, row: UIText.yourData, width: nil, role: .destructive) { confirmDelete = true }
+                    SettingsButton(UIText.reveal, row: UIText.yourData, width: WindowSizes.halfButtonWidth) { model.revealDataFile() }
+                    SettingsButton(UIText.delete, row: UIText.yourData, width: WindowSizes.halfButtonWidth, role: .destructive) { confirmDelete = true }
                 }
             }
         }
@@ -327,7 +331,7 @@ struct ToolRow<Controls: View>: View {
                 .font(.system(size: 13))
                 .lineLimit(1).fixedSize()
                 .layoutProbe("settings: label \(name)")
-                .frame(width: 80, alignment: .leading)
+                .frame(width: 56, alignment: .leading)
             // The sign and the words when they fit, then the words alone, then just the sign:
             // never cut off.
             ViewThatFits(in: .horizontal) {

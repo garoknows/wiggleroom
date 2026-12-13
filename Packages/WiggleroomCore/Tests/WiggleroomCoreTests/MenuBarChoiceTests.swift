@@ -22,18 +22,18 @@ import Testing
     @Test func theChoicesAreBuiltFromTheToolList() {
         #expect(MenuBarChoice.allCases == [.highest] + Tool.allCases.map { MenuBarChoice.tool($0) })
         #expect(MenuBarChoice.allCases.count == Tool.allCases.count + 1)
-        #expect(MenuBarChoice.allCases.map(\.title) == ["Highest of my tools", "Claude Code", "Codex", "Grok"])
+        #expect(MenuBarChoice.allCases.map(\.title) == ["Highest of my tools", "Claude", "Codex", "Grok"])
         #expect(MenuBarChoice.default == .highest)
         #expect(MenuBarChoice.highest.tool == nil && MenuBarChoice.tool(.grok).tool == .grok)
     }
 
     @Test func toolsThatAreNotConnectedAreGreyedAndKeepTheirNames() {
         let one = MenuBarChoice.options(connected: [.claudeCode])
-        #expect(one.map(\.title) == ["Highest of my tools", "Claude Code", "Codex", "Grok"])
+        #expect(one.map(\.title) == ["Highest of my tools", "Claude", "Codex", "Grok"])
         #expect(one.map(\.enabled) == [true, true, false, false])
         #expect(one.map(\.choice) == MenuBarChoice.allCases)
         let all = MenuBarChoice.options(connected: [.grok, .codex, .claudeCode])
-        #expect(all.map(\.title) == ["Highest of my tools", "Claude Code", "Codex", "Grok"])
+        #expect(all.map(\.title) == ["Highest of my tools", "Claude", "Codex", "Grok"])
         #expect(all.map(\.enabled) == [true, true, true, true])
         // Nothing connected yet: "Highest of my tools" can still be chosen, no tool can.
         let none = MenuBarChoice.options(connected: [])
@@ -223,7 +223,7 @@ import Testing
 
     @Test func voiceOverSaysWhatAMarkDoes() {
         #expect(MenuBarChoice.pickLabel(tool: .grok, selected: false) == "Show Grok in the menu bar")
-        #expect(MenuBarChoice.pickLabel(tool: .claudeCode, selected: false) == "Show Claude Code in the menu bar")
+        #expect(MenuBarChoice.pickLabel(tool: .claudeCode, selected: false) == "Show Claude in the menu bar")
         for t in Tool.allCases {
             #expect(MenuBarChoice.pickLabel(tool: t, selected: true) == "Shown in the menu bar")
             #expect(MenuBarChoice.pickLabel(tool: t, selected: false) == "Show \(t.displayName) in the menu bar")

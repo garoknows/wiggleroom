@@ -2,10 +2,10 @@ import WiggleroomCore
 import WiggleroomUI
 import SwiftUI
 
-/// The menu bar item's popover (the UI spec of Dec 12, 2026): compact, 280 points wide.
-/// - One row per connected tool, always in list order (Claude Code, Codex, Grok), each with a
-///   Menu Bar pill: one click turns that tool on or off in the menu bar.
-/// - A footer with "As of", the Auto: Highest pill, and Settings… and Quit as two equal buttons.
+/// The menu bar item's popover: compact, 280 points wide.
+/// - One row per connected tool, always in list order (Claude, Codex, Grok), each with a
+///   checkbox on the right: checked tools show in the menu bar, one or two, in list order.
+/// - A footer with "As Of", the Auto: Highest checkbox, and Settings… and Quit as two equal buttons.
 /// Nothing in it takes the keyboard focus, so nothing shows a focus ring as it opens: the keys
 /// (Tab, the arrows, Space, Return, Escape) go through `PopoverKeys`.
 public struct PopoverView<Model: WindowModel>: View {
@@ -22,8 +22,8 @@ public struct PopoverView<Model: WindowModel>: View {
         let p = Palette(scheme)
         let pills = model.menuBarPills
         let rows = Tool.allCases.filter(model.connectedTools.contains)
-        // The footer's "As of" covers the tools with current numbers that are as fresh as the
-        // freshest one. An older one shows its own time beside its name.
+        // The footer's "As Of" covers the tools with current numbers that are as fresh as the
+        // freshest one. An older one starts its second line with its own time.
         let plan = ToolDisplay.asOfPlan(model.toolDisplays.filter(\.hasCurrentNumbers))
         VStack(alignment: .leading, spacing: WindowSizes.popoverMargin) {
             if rows.isEmpty {
@@ -47,21 +47,26 @@ public struct PopoverView<Model: WindowModel>: View {
             }
             HStack(alignment: .center, spacing: 8) {
                 if let shared = plan.shared {
-                    HStack(spacing: 3) {
-                        if shared.freshness != .fresh { Image(systemName: "clock.badge.exclamationmark") }
-                        Text(shared.asOfText).lineLimit(1).fixedSize()
-                    }
-                    .font(.system(size: 11))
-                    .foregroundStyle(shared.freshness == .fresh ? p.secondary : p.amber)
-                    .accessibilityElement(children: .combine)
-                    .layoutProbe("popover: as of")
+                    // Always grey: an old reading whose limit hasn't reset is no warning.
+                    Text(UIText.asOf(shared.asOfTime)).lineLimit(1).fixedSize()
+                        .font(.system(size: 11))
+                        .foregroundStyle(p.secondary)
+                        .layoutProbe("popover: as of")
                 }
                 Spacer(minLength: 8)
-                Pill(UIText.autoHighest, isOn: pills.auto, focusable: false, help: UICaptions.autoHelp,
-                     probe: "popover: pill auto" + (pills.auto ? " (on)" : "")) {
-                    model.toggleAutoPill(canHide: false)
+                // Auto: Highest, with its checkbox in the rows' column.
+                HStack(spacing: 6) {
+                    Text(UIText.autoHighest).font(.system(size: 11)).lineLimit(1).fixedSize()
+                        .onTapGesture { model.toggleAuto() }
+                        .accessibilityHidden(true)
+                    Toggle(isOn: Binding(get: { pills.auto }, set: { _ in model.toggleAuto() })) { EmptyView() }
+                        .toggleStyle(.checkbox)
+                        .labelsHidden()
+                        .focusable(false)
+                        .accessibilityLabel(UIText.autoHighest)
+                        .layoutProbe("popover: check auto" + (pills.auto ? " (on)" : ""))
                 }
-                .background(Capsule().fill(model.popoverCursor == .highest ? p.text.opacity(0.08) : Color.clear).padding(-4)
+                .background(RoundedRectangle(cornerRadius: 6).fill(model.popoverCursor == .highest ? p.text.opacity(0.08) : Color.clear).padding(-4)
                     .layoutProbe(model.popoverCursor == .highest ? "popover: cursor auto" : nil))
             }
             .layoutProbe("popover: footer")
@@ -84,8 +89,8 @@ public struct PopoverView<Model: WindowModel>: View {
                     .help(UICaptions.quitHelp)
                     .layoutProbe("popover: quit button")
             }
-            .controlSize(.small)
         }
+        .controlSize(.small)
         .padding(WindowSizes.popoverMargin)
         .frame(width: WindowSizes.popoverWidth)
         // As tall as the content, never taller.

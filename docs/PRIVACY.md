@@ -9,7 +9,7 @@ Wiggleroom is built to know as little as possible.
 | Percent used of each limit, when each resets, the limit's name (like `seven_day`), and when the numbers arrived | `~/Library/Application Support/io.github.garoknows.wiggleroom/usage.json` | Only your user account (file permissions 0600, folder 0700) |
 | Codex's percent used, reset times, window lengths and when the numbers arrived (only if you connect Codex) | `~/Library/Application Support/io.github.garoknows.wiggleroom/codex.json` | Only your user account (0600) |
 | Grok's weekly percent used, its reset time and when Grok Bot read it (only if you connect Grok) | `~/Library/Application Support/io.github.garoknows.wiggleroom/grok.json` | Only your user account (0600) |
-| A copy of the same numbers for the widget, one entry per connected tool | Wiggleroom's shared container (`~/Library/Group Containers/…io.github.garoknows.wiggleroom/snapshots.json`, plus `snapshot.json` with Claude Code's numbers, kept so an older Wiggleroom still works) | Only your user account |
+| A copy of the same numbers for the widget, one entry per connected tool | Wiggleroom's shared container (`~/Library/Group Containers/…io.github.garoknows.wiggleroom/snapshots.json`, plus `snapshot.json` with Claude's numbers, kept so an older Wiggleroom still works) | Only your user account |
 | Your choices (alerts, menu bar, which tool or two tools the menu bar shows, which tools are connected, setup done) | Wiggleroom's preferences | Only your user account |
 | Backups of `~/.claude/settings.json`, made before each Connect or Disconnect | `~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/` | Only your user account |
 
@@ -69,7 +69,7 @@ Wiggleroom edits `~/.claude/settings.json` only when you click **Connect** or **
 
 ## Deleting your data
 
-**Settings > Your Data > Delete…** disconnects from Claude Code, Codex and Grok, deletes every numbers file (Claude Code's, Codex's, Grok's and the widget's copies) and resets Wiggleroom's preferences. It never touches anything in `~/.codex`, `~/.grok` or Grok Bot's folder. Backups of your Claude Code settings are your own settings, so they're kept in `settings-backups/`; delete that folder yourself if you don't want them. If you tried the one-day Headroom preview (this app's name before it was renamed), it also clears that preview's folder, `~/Library/Application Support/io.github.garoknows.headroom/`, the same way. It never touches `~/Library/Application Support/Headroom/`, which belongs to an unrelated app.
+**Settings > Your Data > Delete…** disconnects from Claude, Codex and Grok, deletes every numbers file (Claude's, Codex's, Grok's and the widget's copies) and resets Wiggleroom's preferences. It never touches anything in `~/.codex`, `~/.grok` or Grok Bot's folder. Backups of your Claude Code settings are your own settings, so they're kept in `settings-backups/`; delete that folder yourself if you don't want them. If you tried the one-day Headroom preview (this app's name before it was renamed), it also clears that preview's folder, `~/Library/Application Support/io.github.garoknows.headroom/`, the same way. It never touches `~/Library/Application Support/Headroom/`, which belongs to an unrelated app.
 
 ## Questions
 

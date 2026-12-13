@@ -6,7 +6,7 @@ import WiggleroomUI
 import WiggleroomWindows
 
 // 0.3.1: the fixes from the real-Mac check of the signed 0.3.0 (Dec 12, 2026).
-//  1. Settings opened with a focus ring on Claude Code's "Disconnect…" button.
+//  1. Settings opened with a focus ring on Claude's "Disconnect…" button.
 //  3. Settings showed a green checkmark for a tool the popover warned about.
 //  4. Tab stopped on tools without current numbers.
 //  5. The menu bar item changed width as Tab went through the tools.
@@ -189,20 +189,20 @@ import WiggleroomWindows
     func settingsHasNoCheckmarkForAToolWithoutCurrentNumbers(dark: Bool) throws {
         // Everything current: three checkmarks, nothing orange.
         let good = settings(PreviewStates.threeTools(), dark: dark)
-        #expect(marks(good) == ["Claude Code", "Codex", "Grok"] && warnings(good).isEmpty, "marks \(marks(good).sorted()), warnings \(warnings(good).sorted())")
+        #expect(marks(good) == ["Claude", "Codex", "Grok"] && warnings(good).isEmpty, "marks \(marks(good).sorted()), warnings \(warnings(good).sorted())")
         // Codex is stale: its row loses the checkmark and its status line is orange.
         let stale = settings(codexStale(), dark: dark)
-        #expect(marks(stale) == ["Claude Code", "Grok"], "Settings marks \(marks(stale).sorted()) with Codex stale")
+        #expect(marks(stale) == ["Claude", "Grok"], "Settings marks \(marks(stale).sorted()) with Codex stale")
         #expect(warnings(stale) == ["Codex"], "Settings warns about \(warnings(stale).sorted()) with Codex stale")
         // (The UI spec of Dec 12 made the status a few words beside the name: one line by construction.)
         _ = try #require(stale.frames["settings: warning Codex"])
         // Grok is waiting for its first numbers.
         let waiting = settings(PreviewStates.threeTools(grok: nil), dark: dark)
-        #expect(marks(waiting) == ["Claude Code", "Codex"] && warnings(waiting) == ["Grok"], "marks \(marks(waiting).sorted()), warnings \(warnings(waiting).sorted())")
-        // Claude Code is connected and nothing has arrived yet.
+        #expect(marks(waiting) == ["Claude", "Codex"] && warnings(waiting) == ["Grok"], "marks \(marks(waiting).sorted()), warnings \(warnings(waiting).sorted())")
+        // Claude is connected and nothing has arrived yet.
         let claude = ClaudeSettingsEditor.Status.connected(StatuslineCommand(executablePath: "/Applications/Wiggleroom.app/Contents/MacOS/wiggleroom-statusline", previous: nil))
         let first = settings(PreviewWindowModel(connection: claude, display: nil), dark: dark)
-        #expect(marks(first).isEmpty && warnings(first) == ["Claude Code"], "marks \(marks(first).sorted()), warnings \(warnings(first).sorted())")
+        #expect(marks(first).isEmpty && warnings(first) == ["Claude"], "marks \(marks(first).sorted()), warnings \(warnings(first).sorted())")
         // Nothing sticks out of the window in any of these.
         for r in [good, stale, waiting, first] { #expect(WindowHarness.overflows(r).isEmpty, "\(WindowHarness.overflows(r))") }
     }

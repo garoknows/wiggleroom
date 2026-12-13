@@ -1,10 +1,10 @@
 # Wiggleroom
 
-**Every AI coding limit in one glance, in Mac Notification Center.** See how much of your Claude Code, Codex and Grok plans' limits you've used, and when each one resets, without opening anything.
+**Every AI coding limit in one glance, in Mac Notification Center.** See how much of your Claude, Codex and Grok plans' limits you've used, and when each one resets, without opening anything.
 
 <p>
-  <img src="docs/images/widget-medium-dark-all-tools-three.png" width="364" alt="Wiggleroom medium widget in dark mode, All tools: Codex 64% used this week, resets Monday 1:00 AM; Claude Code 41% used this week, resets Monday 1:00 AM; Grok 27% used this week, resets Sunday 7:45 PM; as of 2:39 PM">
-  <img src="docs/images/widget-small-light-normal.png" width="170" alt="Wiggleroom small widget in light mode: Claude Code, this week 41%, resets Mon 1:00 AM">
+  <img src="docs/images/widget-medium-dark-all-tools-three.png" width="364" alt="Wiggleroom medium widget in dark mode, All tools: Codex 64% used this week, resets Monday 1:00 AM; Claude 41% used this week, resets Monday 1:00 AM; Grok 27% used this week, resets Sunday 7:45 PM; as of 2:39 PM">
+  <img src="docs/images/widget-small-light-normal.png" width="170" alt="Wiggleroom small widget in light mode: Claude, this week 41%, resets Mon 1:00 AM">
 </p>
 
 Wiggleroom is a free, open-source widget (plus an optional menu bar item) for people who use **Claude Code** on a Pro, Max or Ultra plan, **Codex** with a ChatGPT plan, **Grok** (through the Grok Bot app), or any mix of them. It shows the same numbers as each tool's own usage display.
@@ -72,12 +72,12 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 - **Reset times are always right,** because each tool reports the exact moment its limit resets. After a reset, Wiggleroom says "No new numbers since Nov 12" (the last time it heard from the tool) or "No new numbers since the reset" instead of guessing 0%, and it never shows a reset time that has already passed. Percentages round up, so Wiggleroom never shows less than you've used.
 - **Plans without a 5-hour limit** show only the weekly row.
 - **Signed in with an API key** (not a Claude or ChatGPT plan)? The tool doesn't report plan limits then, so Wiggleroom says so instead of showing 0%.
-- **Widget:** right-click it and choose **Edit Widget** to pick the **Tool**: Claude Code, Codex, Grok or All tools. The small size shows one weekly limit (with All tools, the tool with the highest weekly percent); the medium size shows both limits of one tool, or one weekly row per tool (up to three).
+- **Widget:** right-click it and choose **Edit Widget** to pick the **Tool**: Claude, Codex, Grok or All tools. The small size shows one weekly limit (with All tools, the tool with the highest weekly percent); the medium size shows both limits of one tool, or one weekly row per tool (up to three).
 - **Alerts:** optional notifications when a tool passes 90% (or 75%) of a limit, at most once per level, per tool, per limit.
-- **Menu bar:** optional, off by default. Shows Wiggleroom's squiggle and one weekly percent, or two. Click it for a compact list of every connected tool, always in the same order (Claude Code, Codex, Grok): each tool's weekly limit, plus any other limit at 75% or more.
-- **Pick the menu bar's tool in one click:** each tool's row in that list has a **Menu Bar** pill (a small on/off button). Turn one on and the menu bar shows that tool. **Auto: Highest** at the bottom shows the highest of your tools instead. A tool you picked always wins: while it has no numbers, the menu bar shows a dash, never another tool's percent. The same pills are in Settings under **Menu Bar**; turn them all off there and Wiggleroom leaves the menu bar.
-- **Switch with one key:** with that list open, press **Tab** to move the menu bar to the next choice, and **Shift-Tab** to go back. The menu bar changes at once and the pick is saved. The order is always Auto, Claude Code, Codex, Grok. Tab skips tools that aren't connected and tools with no current numbers (waiting for their first ones, or not heard from since their limit last reset); their pills still work with a click. The arrow keys move along the rows, and Space or Return turns that row's pill on or off. The menu bar item keeps one width while you switch, so the icons beside it don't move. Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
-- **Two numbers:** turn on two **Menu Bar** pills. The menu bar then shows both tools with the squiggle between them, like `28% ⌇ 61%`, left to right in the list's order. Turning on a third pill turns off the one you turned on longest ago. A side whose tool has no numbers shows a dash, never another tool's percent.
+- **Menu bar:** optional, off by default. Shows Wiggleroom's squiggle and one weekly percent, or two. Click it for a compact list of every connected tool, always in the same order (Claude, Codex, Grok): each tool's weekly limit and when it resets, plus any other limit at 75% or more. A line turns orange only when a tool has no current numbers.
+- **Pick the menu bar's tool in one click:** each tool's row in that list has a checkbox on the right. Check one and the menu bar shows that tool. **Auto: Highest** at the bottom shows the highest of your tools instead. A tool you picked always wins: while it has no numbers, the menu bar shows a dash, never another tool's percent. Settings has the same choices as pills under **Menu Bar > Show**, plus **Off**, which takes Wiggleroom out of the menu bar for people who only use the widget.
+- **Switch with one key:** with that list open, press **Tab** to move the menu bar to the next choice, and **Shift-Tab** to go back. The menu bar changes at once and the pick is saved. The order is always Auto, Claude, Codex, Grok. Tab skips tools that aren't connected and tools with no current numbers (waiting for their first ones, or not heard from since their limit last reset); their checkboxes still work with a click. The arrow keys move along the rows, and Space or Return checks or unchecks that row. The menu bar item keeps one width while you switch, so the icons beside it don't move. Settings is ⌘, (Command-comma), Check Again ⌘R, Quit ⌘Q, and Escape closes the list.
+- **Two numbers:** check two tools. The menu bar then shows both with the squiggle between them, like `28% ⌇ 61%`, left to right in the list's order. Checking a third unchecks the one you checked longest ago. A side whose tool has no numbers shows a dash, never another tool's percent.
 - **Status line note:** Claude Code shows fewer keyboard hints whenever any status line is set. If you had no status line before, connecting Wiggleroom adds an empty one, so you may notice those hints are gone.
 
 <picture>
@@ -87,14 +87,14 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 
 ## Uninstall
 
-1. Open Wiggleroom's Settings and click **Disconnect** next to Claude Code (or **Delete…** next to **Your Data**, which deletes all Wiggleroom data and also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
+1. Open Wiggleroom's Settings and click **Disconnect** next to Claude (or **Delete…** next to **Your Data**, which deletes all Wiggleroom data and also disconnects). Your previous status line comes back. Codex and Grok need nothing undone.
 2. Quit Wiggleroom (click it in the menu bar, then **Quit**; or press ⌘Q in its Settings window), then drag Wiggleroom to the Trash.
 
 If you delete the app without disconnecting, your previous status line keeps working: the setting Wiggleroom wrote runs it directly when Wiggleroom is gone. Disconnecting is still the tidy way, because it removes Wiggleroom's entry from your settings. Backups of your settings are in `~/Library/Application Support/io.github.garoknows.wiggleroom/settings-backups/`.
 
 ## Privacy
 
-Wiggleroom stores a few small files of numbers: Claude Code's, Codex's and Grok's in `~/Library/Application Support/io.github.garoknows.wiggleroom/` (readable only by you) and a copy in the app's shared container for the widget. It never connects to the internet, and it never writes anything in Codex's, Grok's or Grok Bot's folders. See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is stored and what is never touched.
+Wiggleroom stores a few small files of numbers: Claude's, Codex's and Grok's in `~/Library/Application Support/io.github.garoknows.wiggleroom/` (readable only by you) and a copy in the app's shared container for the widget. It never connects to the internet, and it never writes anything in Codex's, Grok's or Grok Bot's folders. See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is stored and what is never touched.
 
 ## Build from source
 

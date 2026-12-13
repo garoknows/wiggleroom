@@ -52,8 +52,10 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then scripts/check-version.sh "$GITHUB_REF_NAME"; else scripts/check-version.sh; fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          # 0.x versions are previews, published as GitHub pre-releases; 1.0 and later are full releases.
-          case "$V" in 0.*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+          # Every tagged release is published as a GitHub pre-release. It is made the latest
+          # release by hand, only after it has been checked on a real Mac (lesson 19). Until
+          # 1.0.0 this was true only for 0.x versions, so 1.0.0 would have become "latest" at once.
+          echo "prerelease=true" >> "$GITHUB_OUTPUT"
 
       # Every tool from outside macOS is installed now, before the signing key exists on this
       # machine, so none of it can ever run while the key is unlocked (lesson 6).

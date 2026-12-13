@@ -39,7 +39,7 @@ import Testing
         #expect(r.status == "Connected" && r.note == "Your own status line still runs after Wiggleroom.")
         // Moved app: the row must name the button that fixes it, and never read plain "Connected".
         r = ToolStatusLine.claudeCode(own, elsewhere: true)
-        #expect(r.status == "Connected, but to a copy of Wiggleroom in another place. Click Update Connection." && r.note == nil)
+        #expect(r.status == "Connected, but to a copy of Wiggleroom in another place. Click Connect." && r.note == nil)
         r = ToolStatusLine.claudeCode(.notConnected(hasOtherStatusLine: false), elsewhere: false)
         #expect(r.status == "Not connected" && r.note == nil)
         r = ToolStatusLine.claudeCode(.notConnected(hasOtherStatusLine: true), elsewhere: false)
@@ -78,6 +78,6 @@ import Testing
         let two = MenuBarSetup(left: .tool(.claudeCode), right: .tool(.codex))
         #expect(two.notConnectedCaption(side: .left, connected: [.claudeCode]) == nil)
         #expect(two.notConnectedCaption(side: .right, connected: [.claudeCode]) == "Codex isn't connected")
-        #expect(two.notConnectedCaption(side: .left, connected: []) == "Claude Code isn't connected")
+        #expect(two.notConnectedCaption(side: .left, connected: []) == "Claude isn't connected")
     }
 }
