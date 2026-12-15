@@ -225,9 +225,9 @@ import WiggleroomWindows
         let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WIGGLEROOM_TEST_TMP"] ?? NSTemporaryDirectory(), isDirectory: true)
         let dir = root.appendingPathComponent("wr-window-scan-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
         let planted = dir.appendingPathComponent("Planted.swift")
         try "w.orderFrontRegardless(); NSApp.activate(ignoringOtherApps: true)".write(to: planted, atomically: false, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: dir) }
         #expect(Self.hits(in: [planted], allowed: Self.allowed) == ["Planted.swift: orderFront", "Planted.swift: activate("])
         // The quieter ways, one at a time: a menu bar item, a menu, a panel, a modal session,
         // a popover call split over two lines, and starting another program that shows things.

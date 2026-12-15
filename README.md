@@ -68,7 +68,7 @@ For one day this app was published as an unsigned preview called Headroom. It wa
 
 ## Good to know
 
-- **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Grok's arrive when the Grok Bot app updates its own usage view. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are. In the widgets it turns amber after 30 minutes, and the bars dim after 6 hours. In the menu bar's list an old reading stays grey; only a tool with no current numbers is orange.
+- **Numbers update when a tool replies.** Claude Code's numbers arrive with each Claude Code reply, and Codex's with each Codex reply. Grok's arrive when the Grok Bot app updates its own usage view. Using Claude on claude.ai, or Codex in the cloud, counts toward the same limits, but Wiggleroom sees it only at the tool's next reply on your Mac. The "As of" time shows how fresh the numbers are, and the widgets' bars dim after 6 hours. In the widgets and in the menu bar's list an old reading stays grey; only a tool with no current numbers is orange.
 - **Reset times are always right,** because each tool reports the exact moment its limit resets. After a reset, Wiggleroom says "No new numbers since Nov 12" (the last time it heard from the tool) or "No new numbers since the reset" instead of guessing 0%, and it never shows a reset time that has already passed. Percentages round up, so Wiggleroom never shows less than you've used.
 - **Plans without a 5-hour limit** show only the weekly row.
 - **Signed in with an API key** (not a Claude or ChatGPT plan)? The tool doesn't report plan limits then, so Wiggleroom says so instead of showing 0%.
@@ -101,7 +101,7 @@ Wiggleroom stores a few small files of numbers: Claude's, Codex's and Grok's in 
 You need Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-swift test --package-path Packages/WiggleroomCore   # tests
+swift test --package-path Packages/WiggleroomCore   # tests (each one deletes the temp folders it made)
 xcodegen generate                                  # makes Wiggleroom.xcodeproj from project.yml
 open Wiggleroom.xcodeproj
 ```

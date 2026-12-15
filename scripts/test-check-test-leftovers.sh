@@ -5,7 +5,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHECK="$ROOT/scripts/check-test-leftovers.sh"
 T="$(mktemp -d "${TMPDIR:-/tmp}/leftover-test.XXXXXX")" || { echo "FAIL: no scratch folder"; exit 1; }
-trap 'rm -rf "$T"' EXIT
+trap 'chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT
 FAILED=0
 expect() {   # expect <exit code> <what> <folder...>
   local want="$1" what="$2"; shift 2
@@ -39,6 +39,17 @@ case "$LAST" in *"left 1 app(s) behind"*) ;; *) echo "FAIL: expected 1 leftover:
 # A plain file whose name only contains ".app" is not an app.
 mkdir -p "$T/lookalike" && : > "$T/lookalike/notes.application.txt"
 expect 0 "a file that only looks like one" "$T/lookalike"
+
+# From the review: the name in capitals is still an app.
+mkdir -p "$T/capitals/wiggleroom-tests-zz-invented/ZZ-INVENTED.APP"
+expect 1 "an app with its ending in capitals" "$T/capitals"
+
+# From the review: a folder the check can't look into is not a pass.
+mkdir -p "$T/closed/wiggleroom-tests-zz-invented/inner/Wiggleroom.app"
+chmod 000 "$T/closed/wiggleroom-tests-zz-invented/inner"
+expect 2 "a folder that can't be read" "$T/closed"
+case "$LAST" in *"couldn't be read"*) ;; *) echo "FAIL: the result doesn't say a folder couldn't be read: $LAST"; FAILED=1 ;; esac
+chmod 700 "$T/closed/wiggleroom-tests-zz-invented/inner"
 
 expect 2 "a folder that doesn't exist" "$T/zz-invented-missing"
 expect 2 "no folder given"

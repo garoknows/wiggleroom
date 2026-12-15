@@ -2,7 +2,7 @@
 
 **A small fix to the widgets' "As of" time.** Everything else is as in 1.0.0.
 
-- **Widgets follow the list's rule:** the "As of" time stays grey while a tool has current numbers, however old the reading is. It turns orange only when a tool has no current numbers: it is waiting, or its limit has reset since it last reported. Until now the widgets turned it amber after 30 minutes, while the list did not.
+- **Widgets follow the list's rule:** the "As of" time stays grey while a tool has current numbers, however old the reading is. It turns orange only when a tool has no current numbers: the widget says "Waiting" because the tool's limit has reset since it last reported. Until now the widgets turned it amber after 30 minutes, while the list did not.
 - **All tools:** a tool that is only behind the others shows its own time in grey ("As of 9:29 PM · Codex 8:21 PM"). Only a tool without current numbers is orange.
 - Behind the scenes: the automatic tests now delete the stand-in app copies they make, and the build steps that used a retiring version of Node are updated.
 

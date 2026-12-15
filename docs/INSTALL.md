@@ -101,7 +101,7 @@ In Wiggleroom's Settings:
 | You see | It means |
 | --- | --- |
 | "As of 2:41 PM" in grey | Numbers from the tool's last reply at 2:41 PM. The medium widget names the tool on this line ("Codex · As of 2:41 PM"). |
-| "As of" in orange, with a small clock | The tool has no current numbers: it is waiting for its first ones, or its limit has reset since it last reported. A reading that is only old stays grey, because its percent is still true. Usage elsewhere (claude.ai, the Claude app) isn't counted until your next Claude Code reply. |
+| "As of" in orange, with a small clock | The tool has no current numbers: its limit has reset since it last reported, and the widget says "Waiting" in place of a percent. A reading that is only old stays grey, because its percent is still true. Usage elsewhere (claude.ai, the Claude app) isn't counted until your next Claude Code reply. |
 | "As of 9:29 PM · Codex 8:21 PM" (All tools) | One tool's numbers are older than the other's. The first time covers the up-to-date tool; the older tool's name and time follow, so a tool you haven't used lately doesn't make the whole widget look out of date. The older tool's part is grey while its percent is still true, and orange once its limit has reset since it last reported. |
 | Dimmed bars | The numbers are over 6 hours old. |
 | "No new numbers since Nov 12" with "Waiting" (widget), "No New Numbers Since Nov 12" (list), "Since Nov 12" (Settings) | That limit has reset since the tool last reported (here, on Nov 12), so Wiggleroom shows no percent instead of guessing. Fresh numbers come with the tool's next reply. In the list and in Settings the words are orange, and Settings shows no green checkmark. |

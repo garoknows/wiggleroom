@@ -62,6 +62,34 @@ import Testing
         #expect(a.url != nil && b.url != nil && !Self.exists(a.url) && !Self.exists(b.url))
     }
 
+    /// From the review: the cleanup changes nothing outside the test's own folders, not even
+    /// through a link. (Its second try opens up read-only folders; a link is never followed.)
+    @Test func theCleanupLeavesWhatALinkPointsTo() async throws {
+        func mode(_ url: URL) -> Int? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int }
+        let outside = makeTempFolder(prefix: "zz-invented-outside")
+        let file = outside.appendingPathComponent("file")
+        try Data("keep me".utf8).write(to: file)
+        let folder = outside.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        let box = Box()
+        try await TempFolders.cleaningUp {
+            let home = makeTempHome()
+            box.url = home
+            try FileManager.default.createSymbolicLink(at: home.appendingPathComponent("link-to-file"), withDestinationURL: file)
+            try FileManager.default.createSymbolicLink(at: home.appendingPathComponent("link-to-folder"), withDestinationURL: folder)
+            // A read-only folder, so the first delete fails and the second try runs.
+            let locked = home.appendingPathComponent("locked", isDirectory: true)
+            try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: locked.appendingPathComponent("file"))
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
+        }
+        #expect(box.url != nil && !Self.exists(box.url), "the test's own folder wasn't deleted")
+        #expect(FileManager.default.contents(atPath: file.path) == Data("keep me".utf8))
+        #expect(mode(file) == 0o400 && mode(folder) == 0o500, "what the links point to was changed: file \(String(mode(file) ?? -1, radix: 8)), folder \(String(mode(folder) ?? -1, radix: 8))")
+    }
+
     /// The trait really wraps this suite's tests: a folder made here is collected for deletion.
     @Test func theTraitCollectsThisTestsFolders() throws {
         let folders = try #require(TempFolders.current, "this suite's tests don't run inside the cleanup")

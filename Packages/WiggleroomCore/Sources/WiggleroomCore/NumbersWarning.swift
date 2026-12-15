@@ -12,12 +12,13 @@ public enum NumbersWarning {
         !(display?.hasCurrentNumbers ?? false)
     }
 
-    /// What VoiceOver adds to an "As of" time that is drawn as a warning.
-    public static let spokenNote = "These numbers may be out of date"
+    /// What VoiceOver adds to an "As of" time that is drawn as a warning. It is joined to that
+    /// one time, so in a line with several tools it can't sound as if it covers the others.
+    public static let spokenNote = "which may be out of date"
 
     /// What VoiceOver reads for a widget's "As of" time: the time, and the note only with a warning.
     public static func spokenAsOf(_ display: UsageDisplay) -> String {
-        applies(to: display) ? "\(display.asOfText). \(spokenNote)." : display.asOfText
+        applies(to: display) ? "\(display.asOfText), \(spokenNote)" : display.asOfText
     }
 }
 

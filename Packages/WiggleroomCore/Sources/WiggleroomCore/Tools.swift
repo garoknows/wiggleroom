@@ -532,8 +532,8 @@ public struct WidgetAsOfLine: Equatable, Sendable {
 
     /// What VoiceOver reads for the whole line. Only a part drawn as a warning gets the note.
     public var spokenText: String {
-        var parts = shared.map { [sharedWarning ? "\($0.asOfText). \(NumbersWarning.spokenNote)" : $0.asOfText] } ?? []
-        parts += older.map { "\($0.tool.displayName) as of \($0.time)" + ($0.warning ? ". \(NumbersWarning.spokenNote)" : "") }
+        var parts = shared.map { [sharedWarning ? "\($0.asOfText), \(NumbersWarning.spokenNote)" : $0.asOfText] } ?? []
+        parts += older.map { "\($0.tool.displayName) as of \($0.time)" + ($0.warning ? ", \(NumbersWarning.spokenNote)" : "") }
         return parts.joined(separator: ". ")
     }
 

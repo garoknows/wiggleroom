@@ -37,9 +37,12 @@ final class TempFolders: @unchecked Sendable {
         let fm = FileManager.default
         return urls.filter { url in
             if (try? fm.removeItem(at: url)) != nil { return false }
-            // A test may have left a folder read-only: open everything up and try once more.
-            if let e = fm.enumerator(at: url, includingPropertiesForKeys: nil) {
-                for case let item as URL in e { chmod(item.path, 0o700) }
+            // A test may have left a folder read-only: open the folders up and try once more.
+            // Links are left alone: chmod would change what they point to, outside this folder.
+            if let e = fm.enumerator(at: url, includingPropertiesForKeys: [.isSymbolicLinkKey]) {
+                for case let item as URL in e where (try? item.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true {
+                    chmod(item.path, 0o700)
+                }
             }
             chmod(url.path, 0o700)
             try? fm.removeItem(at: url)

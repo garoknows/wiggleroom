@@ -14,6 +14,10 @@ import Testing
         return UsageFormatter.display(UsageSnapshot(updatedAt: now.addingTimeInterval(-minutesOld * 60), limits: limits), context: ctx)
     }
 
+    static func only(_ limit: LimitWindow, minutesOld: Double) -> UsageDisplay {
+        UsageFormatter.display(UsageSnapshot(updatedAt: now.addingTimeInterval(-minutesOld * 60), limits: [limit]), context: ctx)
+    }
+
     /// Every state a tool's reading can be in, and whether it is a warning.
     static let states: [(name: String, display: UsageDisplay?, warning: Bool)] = [
         ("read 2 minutes ago", display(minutesOld: 2, resetInHours: 96), false),
@@ -25,6 +29,16 @@ import Testing
         ("limit reset since it last reported", display(minutesOld: 3 * 1440, resetInHours: -24), true),
         ("still replying, but the weekly limit is from before its reset", display(minutesOld: 1, resetInHours: -1), true),
         ("a reading with no limits", display(minutesOld: 2, resetInHours: nil), true),
+        // From the review: a tool whose only limit is the 5-hour one, current and reset.
+        ("only a 5-hour limit, read 50 minutes ago", only(LimitWindow(id: "five_hour", usedPercent: 37, resetsAt: now.addingTimeInterval(3600)), minutesOld: 50), false),
+        ("only a 5-hour limit, reset since", only(LimitWindow(id: "five_hour", usedPercent: 37, resetsAt: now.addingTimeInterval(-3600)), minutesOld: 90), true),
+        // Two limits: the weekly one decides, as in the menu bar.
+        ("5-hour limit reset, weekly limit current", UsageFormatter.display(UsageSnapshot(updatedAt: now.addingTimeInterval(-6 * 3600), limits: [
+            LimitWindow(id: "five_hour", usedPercent: 80, resetsAt: now.addingTimeInterval(-3600)),
+            LimitWindow(id: "seven_day", usedPercent: 31, resetsAt: now.addingTimeInterval(2 * 86400))]), context: ctx), false),
+        ("5-hour limit current, weekly limit reset", UsageFormatter.display(UsageSnapshot(updatedAt: now.addingTimeInterval(-60), limits: [
+            LimitWindow(id: "five_hour", usedPercent: 12, resetsAt: now.addingTimeInterval(3600)),
+            LimitWindow(id: "seven_day", usedPercent: 31, resetsAt: now.addingTimeInterval(-3600))]), context: ctx), true),
         ("no numbers yet", nil, true),
     ]
 
@@ -37,7 +51,7 @@ import Testing
             }
         }
         // The list really covers both answers, and the ages on both sides of the old 30-minute mark.
-        #expect(Self.states.filter(\.warning).count == 4 && Self.states.filter { !$0.warning }.count == 6)
+        #expect(Self.states.filter(\.warning).count == 6 && Self.states.filter { !$0.warning }.count == 8)
     }
 
     /// The popover's second line, the one-tool widgets' "As of" and the All tools line give the
@@ -48,7 +62,6 @@ import Testing
             for older in [false, true] {
                 let popover = ToolDisplay.popoverLine(tool: .codex, display: s.display, older: older).warning
                 #expect(popover == s.warning, "\(s.name): the popover's line is \(popover ? "orange" : "grey")")
-                #expect(popover == NumbersWarning.applies(to: s.display), "\(s.name): the popover and the one-tool widget disagree")
             }
             // (A tool with no reading at all has no "As of" in a widget: it shows the waiting card.)
             guard let display = s.display else { continue }
@@ -110,9 +123,12 @@ import Testing
         let behind = ToolDisplay(tool: .codex, display: Self.display(minutesOld: 70, resetInHours: 96))
         let reset = ToolDisplay(tool: .grok, display: Self.display(minutesOld: 3 * 1440, resetInHours: -24))
         #expect(WidgetAsOfLine.make([claude, behind, reset]).spokenText
-                == "As of 9:29 PM. Codex as of 8:21 PM. Grok as of Mon 9:31 PM. These numbers may be out of date")
+                == "As of 9:29 PM. Codex as of 8:21 PM. Grok as of Mon 9:31 PM, which may be out of date")
         #expect(WidgetAsOfLine.make([claude]).spokenText == "As of 9:29 PM")
-        #expect(WidgetAsOfLine.make([reset]).spokenText == "As of Mon 9:31 PM. These numbers may be out of date")
+        #expect(WidgetAsOfLine.make([reset]).spokenText == "As of Mon 9:31 PM, which may be out of date")
+        // (From the review: the note belongs to one tool's part, so it can't sound as if it covers the others.)
+        let two = WidgetAsOfLine.make([claude, reset, ToolDisplay(tool: .codex, display: Self.display(minutesOld: 3 * 1440, resetInHours: -24))]).spokenText
+        #expect(two == "As of 9:29 PM. Grok as of Mon 9:31 PM, which may be out of date. Codex as of Mon 9:31 PM, which may be out of date")
         #expect(WidgetAsOfLine.make([]).spokenText == "")
     }
 
@@ -130,6 +146,16 @@ import Testing
                     #expect(!text.contains(old), "\(name) still decides something by the 30-minute mark: \(old)")
                 }
                 if text.contains("NumbersWarning.applies(") { asked.append(name) }
+            }
+        }
+        // (From the review: the app and the widget extension too.)
+        let root = sources.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for folder in ["App/Sources", "Widgets/Sources"] {
+            let names = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(folder).path).filter { $0.hasSuffix(".swift") }
+            #expect(!names.isEmpty, "no source files in \(folder)")
+            for name in names {
+                let text = try String(contentsOf: root.appendingPathComponent(folder).appendingPathComponent(name), encoding: .utf8)
+                #expect(!text.contains("freshness") && !text.contains(".amber"), "\(folder)/\(name) picks a colour or reads a reading's age by itself")
             }
         }
         #expect(files > 20, "only \(files) source files were read")

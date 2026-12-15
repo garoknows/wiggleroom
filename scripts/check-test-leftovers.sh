@@ -14,7 +14,11 @@ if [ ! -d "$DIR" ]; then echo "check-test-leftovers: FAIL: the tests' temp folde
 # Paths are printed from the temp folder down, never the full path.
 if ! cd "$DIR"; then echo "check-test-leftovers: FAIL: the tests' temp folder can't be opened, so nothing was checked"; exit 2; fi
 LOOKED="$(find . -mindepth 1 2>/dev/null | wc -l | tr -d ' ')"
-APPS="$(find . -name '*.app' -prune -print 2>/dev/null | sort)"
+# find fails when it can't read a folder: then the check is incomplete, which is not a pass.
+if ! APPS="$(find . -iname '*.app' -prune -print 2>/dev/null)"; then
+  echo "check-test-leftovers: FAIL: part of the tests' temp folder couldn't be read, so the check is incomplete"; exit 2
+fi
+APPS="$(printf '%s' "$APPS" | sort)"
 if [ -n "$APPS" ]; then
   COUNT="$(printf '%s\n' "$APPS" | wc -l | tr -d ' ')"
   echo "check-test-leftovers: FAIL: the tests left $COUNT app(s) behind in their temp folder ($LOOKED items looked at):"

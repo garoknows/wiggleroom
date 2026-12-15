@@ -17,16 +17,9 @@ final class StatuslineTempHomes: @unchecked Sendable {
     /// Deletes every home made so far. Hands back the ones that are still there.
     func removeAll() -> [URL] {
         let urls = lock.withLock { let all = made; made = []; return all }
-        let fm = FileManager.default
         return urls.filter { url in
-            if (try? fm.removeItem(at: url)) != nil { return false }
-            // A test may have left a folder read-only: open everything up and try once more.
-            if let e = fm.enumerator(at: url, includingPropertiesForKeys: nil) {
-                for case let item as URL in e { chmod(item.path, 0o700) }
-            }
-            chmod(url.path, 0o700)
-            try? fm.removeItem(at: url)
-            return fm.fileExists(atPath: url.path)
+            try? FileManager.default.removeItem(at: url)
+            return FileManager.default.fileExists(atPath: url.path)
         }
     }
 
