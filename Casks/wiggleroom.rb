@@ -2,7 +2,7 @@
 # scripts/update-cask.sh fills in the version and sha256 from a release; copy the result to the tap.
 cask "wiggleroom" do
   version "1.0.1"
-  sha256 "9bfd52b42f777256fe0f25bc6aa62641a197c85088dc47b87db91510e3d3fbe3"
+  sha256 "fa4b121580221200d7b531d0a2ce79d6b5aa1636ed8ea86462c85c9b86efe5bc"
 
   url "https://github.com/garoknows/wiggleroom/releases/download/v#{version}/Wiggleroom-#{version}.dmg"
   name "Wiggleroom"
