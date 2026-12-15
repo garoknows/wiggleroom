@@ -29,7 +29,16 @@ jobs:
 
       - name: Core tests (parser, status line program end to end, settings editor, no-network scan, window layout)
         timeout-minutes: 15
+        env:
+          WIGGLEROOM_TEST_TMP: ${{ runner.temp }}/wiggleroom-test-tmp
         run: swift test -c release --package-path Packages/WiggleroomCore
+
+      # Tests make stand-in apps in their temp folder and delete them when they end. A leftover
+      # Wiggleroom.app gets registered by macOS and can show up as a duplicate widget.
+      - name: No test left an app behind
+        env:
+          WIGGLEROOM_TEST_TMP: ${{ runner.temp }}/wiggleroom-test-tmp
+        run: scripts/check-test-leftovers.sh "$WIGGLEROOM_TEST_TMP"
 
       # Lesson 26: every window and the popover drawn at its real size with the same Xcode
       # that builds the release, kept with the run for checking by eye.
@@ -37,7 +46,7 @@ jobs:
         run: tools/render-docs.sh --windows "$RUNNER_TEMP/window-renders"
 
       - name: Keep the window renders with this run
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: window-renders
           path: ${{ runner.temp }}/window-renders
@@ -47,6 +56,7 @@ jobs:
         run: |
           scripts/check-version.sh
           scripts/test-update-cask.sh
+          scripts/test-check-test-leftovers.sh
           python3 scripts/check-image-metadata.py docs/images
 
       - name: Generate the Xcode project from project.yml
@@ -88,6 +98,6 @@ jobs:
           fetch-depth: 0   # the secret scan reads every commit
           persist-credentials: false
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

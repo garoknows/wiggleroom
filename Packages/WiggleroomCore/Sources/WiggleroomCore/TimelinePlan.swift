@@ -17,7 +17,7 @@ public enum TimelinePlan {
             for l in snapshot.limits {
                 if let r = l.resetsAt, r > now { out.append(r.addingTimeInterval(1)) }
             }
-            // The freshness changes exactly at 30 minutes and 6 hours after the update.
+            // At 30 minutes a tool gets its own "As of" time next to fresher ones; at 6 hours its bars dim.
             for age in [Freshness.staleAfter, Freshness.veryStaleAfter] {
                 let d = snapshot.updatedAt.addingTimeInterval(age)
                 if d > now { out.append(d) }

@@ -6,7 +6,7 @@ import Testing
 /// The Codex reader, on invented session logs only (never real ones). Each file is built here in
 /// a temporary home folder, in the shape Codex uses: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`,
 /// one JSON object per line.
-@Suite struct CodexReaderTests {
+@Suite(.cleansUpTempFolders) struct CodexReaderTests {
     // Thursday Jan 14, 2027, 2:45 PM in Las Vegas (22:45 UTC).
     let now = date(2027, 1, 14, 14, 45, tz: vegas)
 
@@ -385,7 +385,7 @@ import Testing
 
 /// Delete All Wiggleroom Data covers Codex's numbers and the per-tool widget file, and never
 /// touches anything in Codex's own folder.
-@Suite struct CodexDataTests {
+@Suite(.cleansUpTempFolders) struct CodexDataTests {
     @Test func deleteAllDataCoversCodexButNeverTouchesCodexFolder() throws {
         let home = makeTempHome()
         let paths = WiggleroomPaths(home: home)

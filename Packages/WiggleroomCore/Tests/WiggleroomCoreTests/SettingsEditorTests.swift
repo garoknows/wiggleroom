@@ -4,7 +4,7 @@ import Testing
 
 /// Every test here works on text in memory or on files in a fresh temp folder.
 /// None of them ever opens the real ~/.claude/settings.json.
-@Suite struct SettingsEditorTests {
+@Suite(.cleansUpTempFolders) struct SettingsEditorTests {
     let exe = "/Applications/Wiggleroom.app/Contents/Helpers/wiggleroom-statusline"
     let exe2 = "/Volumes/My Apps/Wiggle'room.app/Contents/Helpers/wiggleroom-statusline"
 

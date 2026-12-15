@@ -130,7 +130,7 @@ final class AppModel: WindowModel {
         refreshCodex()
         refreshGrok()
         refreshNotificationPermission()
-        // Once a minute: "As of" turns amber, bars dim, resets pass. Cheap: nothing is read from disk.
+        // Once a minute: bars dim, resets pass, a tool falls behind the others. Cheap: nothing is read from disk.
         clock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.now = Date() }
         }

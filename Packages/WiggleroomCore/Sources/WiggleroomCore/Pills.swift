@@ -307,18 +307,20 @@ extension ToolDisplay {
     /// `warning` (orange) is true only without current numbers: waiting, or stale. An old
     /// reading whose limit hasn't reset is not a warning (Grok Bot only saves numbers when it is used).
     public static func popoverLine(tool: Tool, display: UsageDisplay?, older: Bool) -> (texts: [String], warning: Bool) {
-        guard let display, let row = display.primary else { return ([UIText.noNumbersYet], true) }
+        // The one rule the widgets' "As of" follows too.
+        let warning = NumbersWarning.applies(to: display)
+        guard let display, let row = display.primary else { return ([UIText.noNumbersYet], warning) }
         if let since = ToolDisplay(tool: tool, display: display).staleSince {
-            return ([UIText.titleCased("no new numbers since \(since)"), UIText.titleCased("since \(since)")], true)
+            return ([UIText.titleCased("no new numbers since \(since)"), UIText.titleCased("since \(since)")], warning)
         }
-        guard row.percent != nil else { return ([UIText.noNumbersYet], true) }
+        guard row.percent != nil else { return ([UIText.noNumbersYet], warning) }
         let reset = UIText.titleCased(row.resetTextShort)
         // A tool whose main limit isn't the weekly one says which limit it is, when there is room.
         let named = row.id == LimitKind.weekly ? [reset] : [UIText.titleCased(row.compactResetText), reset]
-        guard older else { return (named, false) }
+        guard older else { return (named, warning) }
         var texts = ["\(UIText.asOf(display.asOfTime)) · \(reset)"]
         if let day = display.asOfDay { texts.append("\(UIText.asOf(day)) · \(reset)") }
-        return (texts + [reset], false)
+        return (texts + [reset], warning)
     }
 
     /// A limit's own line under a tool's row (its 5-hour limit, say): "Current Session · Resets 3:00 PM".

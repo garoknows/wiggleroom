@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WiggleroomCore
 
-@Suite struct RecorderTests {
+@Suite(.cleansUpTempFolders) struct RecorderTests {
     let now = Date(timeIntervalSince1970: 1_799_990_000)
 
     /// Collects every key and every string value anywhere in a JSON value.

@@ -205,10 +205,10 @@ import WiggleroomWindows
     /// A widget placed with 0.1 has no Tool setting yet; it gets the default, Claude Code, and
     /// reads 0.1's App Group file until the 0.2 app writes the new one.
     @Test func oneDotOneWidgetKeepsShowingClaudeCode() throws {
-        let group = FileManager.default.temporaryDirectory.appendingPathComponent("wg-\(UUID().uuidString)", isDirectory: true)
-        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WIGGLEROOM_TEST_TMP"] ?? group.deletingLastPathComponent().path)
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WIGGLEROOM_TEST_TMP"] ?? NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("wg-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
         try claude.usage.encoded().write(to: folder.appendingPathComponent(AppGroupFiles.snapshotName))
         let tools = AppGroupFiles.readTools(in: folder, now: PreviewStates.now)
         let content = WidgetContent.make(choice: .claudeCode, tools: tools, groupAvailable: true, context: ctx)

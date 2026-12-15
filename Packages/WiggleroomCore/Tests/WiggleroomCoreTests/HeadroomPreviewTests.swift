@@ -6,7 +6,7 @@ import Testing
 /// it and clicked Connect has a Headroom command in their status line setting. Wiggleroom takes
 /// that place over and chains to the user's own status line underneath, never to the Headroom
 /// helper. The Headroom commands below are written out by hand, exactly as the preview wrote them.
-@Suite struct HeadroomPreviewTests {
+@Suite(.cleansUpTempFolders) struct HeadroomPreviewTests {
     let exe = "/Applications/Wiggleroom.app/Contents/Helpers/wiggleroom-statusline"
     let headroomHelper = "/Applications/Headroom.app/Contents/Helpers/headroom-statusline"
     let mine = #"bash ~/.claude/statusline.sh "$HOME" | sed 's/a/b/' # it's mine"#

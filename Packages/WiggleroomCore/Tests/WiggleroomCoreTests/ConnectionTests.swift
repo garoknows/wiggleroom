@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WiggleroomCore
 
-@Suite struct ConnectionTests {
+@Suite(.cleansUpTempFolders) struct ConnectionTests {
     @Test func refusesTemporaryAndMissingLocations() {
         let exists: (String) -> Bool = { _ in true }
         #expect(Connection.locationProblem(executablePath: "/private/var/folders/x/AppTranslocation/ABC/d/Wiggleroom.app/Contents/Helpers/wiggleroom-statusline", fileExists: exists) != nil)

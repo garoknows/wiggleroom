@@ -3,7 +3,7 @@ import Testing
 @testable import WiggleroomCore
 
 /// 0.2's per-tool data model, and moving from 0.1 to 0.2 (and back) without losing anything.
-@Suite struct ToolsTests {
+@Suite(.cleansUpTempFolders) struct ToolsTests {
     /// The fixtures' moment: a minute after their `updatedAt`.
     let now = Date(timeIntervalSince1970: 1_800_040_060)
 

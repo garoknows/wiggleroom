@@ -34,7 +34,9 @@ public struct DisplayContext: Sendable {
     }
 }
 
-/// How fresh the numbers are. After 30 minutes the time turns amber; after 6 hours the bars dim.
+/// How old the numbers are. After 30 minutes a tool gets its own "As of" time next to fresher
+/// tools; after 6 hours its bars dim. Neither is a warning colour (1.0.1): orange is only for a
+/// tool without current numbers, see `NumbersWarning`.
 public enum Freshness: Sendable, Equatable {
     case fresh, stale, veryStale
 

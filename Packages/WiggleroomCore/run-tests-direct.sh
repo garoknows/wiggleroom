@@ -42,4 +42,13 @@ SWIFT
 "$SWIFTC" "${COMMON[@]}" -Onone -parse-as-library -I "$B" -L "$B" -lWiggleroomCore -lWiggleroomUI -lWiggleroomWindows -module-name WiggleroomCoreTests \
   -Xlinker -rpath -Xlinker "$PLAT/Library/Frameworks" -Xlinker -rpath -Xlinker "$PLAT/usr/lib" \
   "$HERE"/Tests/WiggleroomCoreTests/*.swift "$HERE"/Tests/StatuslineTests/*.swift "$HERE"/Tests/WindowLayoutTests/*.swift "$B/runner.swift" -o "$B/wiggleroom-core-tests"
-WIGGLEROOM_TEST_TMP="$TMPDIR" WIGGLEROOM_STATUSLINE_BIN="$B/wiggleroom-statusline" "$B/wiggleroom-core-tests" "$@"
+# A run that crashed can't clean up after itself. Whatever is left in this script's own temp
+# folder goes now (the compiler is done with it), so an old run can't fail this one.
+find "$TMPDIR" -mindepth 1 -maxdepth 1 -exec chmod -R u+rwx {} + 2>/dev/null || true
+find "$TMPDIR" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+STATUS=0
+WIGGLEROOM_TEST_TMP="$TMPDIR" WIGGLEROOM_STATUSLINE_BIN="$B/wiggleroom-statusline" "$B/wiggleroom-core-tests" "$@" || STATUS=$?
+# Every test deletes the folders it made. A stand-in Wiggleroom.app left on the disk gets
+# registered by macOS and can show up as a duplicate widget, so a leftover fails the run.
+"$HERE/../../scripts/check-test-leftovers.sh" "$TMPDIR" || { [ "$STATUS" -ne 0 ] || STATUS=1; }
+exit "$STATUS"

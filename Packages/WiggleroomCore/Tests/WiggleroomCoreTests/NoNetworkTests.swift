@@ -3,7 +3,7 @@ import Testing
 
 /// PRD section 4: no networking, Keychain or claude.ai access anywhere in Wiggleroom's code.
 /// Scans every Swift file and script of the app, widget, core package and tools.
-@Suite struct NoNetworkTests {
+@Suite(.cleansUpTempFolders) struct NoNetworkTests {
     static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -59,8 +59,7 @@ import Testing
 
     /// Proves the scan can fail: a planted file with a networking call is caught (lesson 17).
     @Test func scanCatchesAPlantedNetworkCall() throws {
-        let dir = testTempRoot().appendingPathComponent("hr-net-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = makeTempFolder(prefix: "hr-net")
         let planted = dir.appendingPathComponent("Planted.swift")
         try "let t = URLSession.shared.dataTask(with: u)".write(to: planted, atomically: false, encoding: .utf8)
         #expect(Self.hits(in: [planted]).count == 2)

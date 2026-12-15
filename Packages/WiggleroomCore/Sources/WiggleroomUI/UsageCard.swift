@@ -89,15 +89,21 @@ struct AsOfLine: View {
     var toolName: String? = nil
 
     var body: some View {
+        // Orange only when the tool has no current numbers: the popover's rule (1.0.1).
+        let warning = NumbersWarning.applies(to: display)
         HStack(spacing: 4) {
-            if display.freshness != .fresh {
+            if warning {
+                // The colour is never the only sign of a warning.
                 Image(systemName: "clock.badge.exclamationmark").imageScale(.small)
+                    .layoutProbe("card: as of clock")
             }
             Text(toolName.map { "\($0) · \(display.asOfText)" } ?? display.asOfText)
         }
         .font(.system(size: 10))
-        .foregroundStyle(display.freshness == .fresh ? palette.secondary : palette.amber)
-        .accessibilityLabel(display.freshness == .fresh ? display.asOfText : "\(display.asOfText). These numbers may be out of date.")
+        .foregroundStyle(warning ? palette.amber : palette.secondary)
+        .accessibilityLabel(NumbersWarning.spokenAsOf(display))
+        .layoutProbe(warning ? "card: as of warning" : nil)
+        .layoutProbe("card: as of")
     }
 }
 

@@ -1,6 +1,6 @@
 # How Wiggleroom is built
 
-A short map of the app as it is today, kept up to date at every build phase. This page describes 1.0.0. It is 0.3.0 plus the compact one-click list and Settings, the name "Claude" for the first tool, and the fixes from 0.3.0's real-Mac check. (Before 1.0.0 was numbered, this work was 0.3.1: 0.3.0 plus the fixes from its real-Mac check: no keyboard focus in Settings until a key is pressed there, no reset time that has passed, the same state in Settings as in the popover, Tab skipping tools without current numbers, and a menu bar item of one width per mode.) 0.3.0 adds Grok as a third tool (in the popover, the menu bar, the widgets and alerts), lets you pick the menu bar's tool from the popover with a click or the Tab key, can show two numbers in the menu bar, and has the squiggle as its mark.
+A short map of the app as it is today, kept up to date at every build phase. This page describes 1.0.1. It is 1.0.0 with one change: the widgets' "As of" time follows the list's rule (orange only without current numbers; the 30-minute amber rule is gone). 1.0.0 is 0.3.0 plus the compact one-click list and Settings, the name "Claude" for the first tool, and the fixes from 0.3.0's real-Mac check. (Before 1.0.0 was numbered, this work was 0.3.1: 0.3.0 plus the fixes from its real-Mac check: no keyboard focus in Settings until a key is pressed there, no reset time that has passed, the same state in Settings as in the popover, Tab skipping tools without current numbers, and a menu bar item of one width per mode.) 0.3.0 adds Grok as a third tool (in the popover, the menu bar, the widgets and alerts), lets you pick the menu bar's tool from the popover with a click or the Tab key, can show two numbers in the menu bar, and has the squiggle as its mark.
 
 ## Overview
 
@@ -42,7 +42,7 @@ flowchart TD
    - **Codex:** its log is opened read-only, only the last 256 KB is read, and only the matching event lines are parsed.
    - **Grok:** the cache sits next to Grok Bot's cached conversations, and its file name holds the account's sign-in ID. So the reader finds it by matching names in code, keeps no name, opens only that one file (read-only, at most 64 KB), and decodes only three numbers and one yes or no (whether the plan has an included limit). The file is internal to Grok Bot and not documented by xAI, so its version number is checked: a version or shape Wiggleroom doesn't know shows "format changed", never a guessed number.
    - Nothing else from those files is kept, logged or shown.
-5. **The last good snapshot is kept.** A failed or empty read never replaces good numbers. Old numbers show an "As of" time that turns amber, then dims.
+5. **The last good snapshot is kept.** A failed or empty read never replaces good numbers. Old numbers keep their "As of" time in grey, and their bars dim after 6 hours. Orange is only for a tool without current numbers (waiting, or its limit has reset since it last reported); the list and the widgets ask one shared rule for that, `NumbersWarning`.
 6. **The widgets' file is written.** One snapshot per connected tool (Claude, Codex, Grok), written atomically to the App Group folder. The app builds that list in one place, from a switch over every tool, and alerts use the same list, so a tool can't be in one and missing from the other.
    - **The widget's Tool setting:** Claude, Codex, Grok or All tools.
    - **All tools, medium size:** two tools get a row each with the reset time on its own line. Three tools get compact rows, with the reset time next to the tool's name, because three of the roomier rows don't fit the widget's 332 x 138 points. The reset text shortens before anything is cut off.
@@ -87,8 +87,8 @@ Nothing goes to a server: the app, helper and widgets contain no network or Keyc
 | Grok cache version understood | 3 | `GrokBotCacheReader.acceptedSchemaVersions` | When Grok Bot changes the file and the new shape has been checked |
 | Oldest Grok reading used | 7 days | `GrokBotCacheReader.lookBack` | With Codex's look-back |
 | Furthest Grok reset from its reading | 8 days | `GrokBotCacheReader.longestWeek` | If Grok's pool stops being weekly |
-| "As of" turns amber | 30 minutes | `UsageDisplay.staleAfter` | If people find it too eager |
-| "As of" dims | 6 hours | `UsageDisplay.veryStaleAfter` | Same |
+| A tool gets its own "As of" time next to fresher tools | 30 minutes | `Freshness.staleAfter` | If people find it too eager |
+| Bars dim | 6 hours | `Freshness.veryStaleAfter` | Same |
 | Passed resets kept | 7 days | `SnapshotPolicy.keepPassedFor` | Same |
 | Bar color | amber from 75%, red from 90% | `UsageDisplay` | Only with a design change |
 | Default alert | 90% | `AlertSettings.default` | Users set their own |

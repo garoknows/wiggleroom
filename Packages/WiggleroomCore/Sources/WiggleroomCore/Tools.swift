@@ -159,7 +159,7 @@ public struct ToolDisplay: Equatable, Sendable, Identifiable {
     /// True when the menu bar would show a percent for this tool (0.3.1): its weekly limit (or
     /// its first one) has numbers, and that limit hasn't reset since they were read. Old numbers
     /// whose limit has not reset still count: the percent is still true.
-    public var hasCurrentNumbers: Bool { display.primary?.percent != nil }
+    public var hasCurrentNumbers: Bool { display.hasCurrentNumbers }
 
     /// "No new numbers since Nov 12" when the tool's numbers are older than its last reset;
     /// nil when it has current numbers, or none at all. The popover's row and Settings' status
@@ -492,8 +492,9 @@ public struct AsOfPlan: Equatable, Sendable {
 extension ToolDisplay {
     /// The compact popover's "As of" lines (DECISIONS D180). The shared line covers the tools
     /// as fresh as the freshest one, and shows the oldest time among them, so it is never fresher
-    /// than any number it covers. A tool at a worse level (amber after 30 minutes, dimmed after
-    /// 6 hours) gets its own line, so a tool nobody has used lately can't turn the shared line amber.
+    /// than any number it covers. A tool at a worse level (read 30 minutes ago or more, or 6
+    /// hours ago or more) gets its own time, so the shared time never speaks for a tool nobody
+    /// has used lately. The levels decide only which time is shown, never a colour.
     public static func asOfPlan(_ tools: [ToolDisplay]) -> AsOfPlan {
         func level(_ f: Freshness) -> Int {
             switch f {
@@ -512,29 +513,44 @@ extension ToolDisplay {
 // MARK: 0.2.3: the medium widget's All tools "As of" line
 
 /// The medium widget's one bottom line with the popover's rule (D180, D186, D187):
-/// "As of 9:29 PM · Codex 8:21 PM", the older tool's part in amber.
+/// "As of 9:29 PM · Codex 8:21 PM". Orange is only for a tool without current numbers (1.0.1).
 public struct WidgetAsOfLine: Equatable, Sendable {
     /// One older tool's part.
     public struct Older: Equatable, Sendable {
         public var tool: Tool
         public var time: String
         public var day: String?
+        /// True draws this part in orange: the tool has no current numbers (`NumbersWarning`).
+        public var warning = false
     }
 
     /// The shared "As of" (time and freshness), or nil when there are no tools.
     public var shared: UsageDisplay?
     public var older: [Older]
+    /// True draws the shared time in orange: the tools it covers have no current numbers.
+    public var sharedWarning: Bool { shared.map { NumbersWarning.applies(to: $0) } ?? false }
+
+    /// What VoiceOver reads for the whole line. Only a part drawn as a warning gets the note.
+    public var spokenText: String {
+        var parts = shared.map { [sharedWarning ? "\($0.asOfText). \(NumbersWarning.spokenNote)" : $0.asOfText] } ?? []
+        parts += older.map { "\($0.tool.displayName) as of \($0.time)" + ($0.warning ? ". \(NumbersWarning.spokenNote)" : "") }
+        return parts.joined(separator: ". ")
+    }
 
     /// How many shorter versions there are (0 is the full line).
     public static let levels = 3
 
-    /// The same split as the popover (`ToolDisplay.asOfPlan`): the shared time covers the tools
-    /// as fresh as the freshest one (the oldest of their times); each tool at a worse level adds
-    /// its own name and time, in the tools' order.
+    /// The same split as the popover's footer: the shared time covers the tools with current
+    /// numbers that are as fresh as the freshest one (the oldest of their times). Every other
+    /// tool adds its own name and time, in the tools' order: grey when it is only behind, orange
+    /// when it has no current numbers (`NumbersWarning`, 1.0.1). When no tool has current
+    /// numbers, the shared time covers them all the same way, in orange.
     public static func make(_ tools: [ToolDisplay]) -> WidgetAsOfLine {
-        let plan = ToolDisplay.asOfPlan(tools)
-        let older = tools.filter { plan.separate.contains($0.tool) }
-            .map { Older(tool: $0.tool, time: $0.display.asOfTime, day: $0.display.asOfDay) }
+        let current = tools.filter(\.hasCurrentNumbers)
+        let covered = current.isEmpty ? tools : current
+        let plan = ToolDisplay.asOfPlan(covered)
+        let older = tools.filter { t in plan.separate.contains(t.tool) || !covered.contains { $0.tool == t.tool } }
+            .map { Older(tool: $0.tool, time: $0.display.asOfTime, day: $0.display.asOfDay, warning: NumbersWarning.applies(to: $0.display)) }
         return WidgetAsOfLine(shared: plan.shared, older: older)
     }
 

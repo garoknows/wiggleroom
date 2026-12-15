@@ -217,8 +217,9 @@ struct WaitingCard: View {
 }
 
 /// The medium widget's All tools "As of" line (0.2.3, D186 and D187): "As of 9:29 PM · Codex 8:21 PM",
-/// the older tool's part in amber with the clock icon. It uses the longest version that fits, so
-/// it is never cut off.
+/// the older tool's part in grey like the rest. Orange, with the clock icon, is only for a tool
+/// without current numbers (1.0.1, the popover's rule). It uses the longest version that fits,
+/// so it is never cut off.
 public struct AllToolsAsOfLine: View {
     let tools: [ToolDisplay]
     let level: Int?
@@ -247,25 +248,25 @@ public struct AllToolsAsOfLine: View {
     private func version(_ line: WidgetAsOfLine, level: Int, palette p: Palette) -> some View {
         HStack(spacing: 4) {
             if let shared = line.shared { AsOfLine(display: shared, palette: p) }
-            ForEach(Array(line.olderTexts(level: level).enumerated()), id: \.offset) { _, text in
+            ForEach(Array(zip(line.older, line.olderTexts(level: level)).enumerated()), id: \.offset) { _, part in
                 Text("·").foregroundStyle(p.secondary)
+                // A tool that is only behind is grey; one without current numbers is orange.
                 HStack(spacing: 3) {
-                    Image(systemName: "clock.badge.exclamationmark").imageScale(.small)
-                    Text(text)
+                    if part.0.warning {
+                        Image(systemName: "clock.badge.exclamationmark").imageScale(.small)
+                            .layoutProbe("widget: as of part clock \(part.0.tool.rawValue)")
+                    }
+                    Text(part.1)
                 }
-                .foregroundStyle(p.amber)
+                .foregroundStyle(part.0.warning ? p.amber : p.secondary)
+                .layoutProbe(part.0.warning ? "widget: as of part warning \(part.0.tool.rawValue)" : nil)
+                .layoutProbe("widget: as of part \(part.0.tool.rawValue)")
             }
         }
         .font(.system(size: 10))
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((line.shared.map { $0.freshness == .fresh ? [$0.asOfText] : ["\($0.asOfText). These numbers may be out of date"] } ?? [])
-            .appending(contentsOf: line.older.map { "\($0.tool.displayName) as of \($0.time). These numbers may be out of date" })
-            .joined(separator: ". "))
+        .accessibilityLabel(line.spokenText)
     }
-}
-
-private extension Array {
-    func appending(contentsOf other: [Element]) -> [Element] { self + other }
 }

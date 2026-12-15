@@ -3,9 +3,67 @@ import Foundation
 import WiggleroomCore
 import Testing
 
+/// The temp homes one test has made, deleted when the test ends, pass or fail (1.0.1). Some hold
+/// a stand-in app, and macOS registers any app it finds on the disk. This is the same cleanup as
+/// `TempFolders` in WiggleroomCoreTests; under SwiftPM the two test targets can't share code.
+final class StatuslineTempHomes: @unchecked Sendable {
+    @TaskLocal static var current: StatuslineTempHomes?
+
+    private let lock = NSLock()
+    private var made: [URL] = []
+
+    func add(_ url: URL) { lock.withLock { made.append(url) } }
+
+    /// Deletes every home made so far. Hands back the ones that are still there.
+    func removeAll() -> [URL] {
+        let urls = lock.withLock { let all = made; made = []; return all }
+        let fm = FileManager.default
+        return urls.filter { url in
+            if (try? fm.removeItem(at: url)) != nil { return false }
+            // A test may have left a folder read-only: open everything up and try once more.
+            if let e = fm.enumerator(at: url, includingPropertiesForKeys: nil) {
+                for case let item as URL in e { chmod(item.path, 0o700) }
+            }
+            chmod(url.path, 0o700)
+            try? fm.removeItem(at: url)
+            return fm.fileExists(atPath: url.path)
+        }
+    }
+
+    /// Deletes everything and fails the test for any home that couldn't be deleted.
+    func reportLeftovers() {
+        for left in removeAll() {
+            Issue.record("a temp home couldn't be deleted when its test ended: \(left.lastPathComponent)")
+        }
+    }
+
+    static func cleaningUp(_ body: @Sendable () async throws -> Void) async throws {
+        let homes = StatuslineTempHomes()
+        do {
+            try await $current.withValue(homes) { try await body() }
+        } catch {
+            homes.reportLeftovers()
+            throw error
+        }
+        homes.reportLeftovers()
+    }
+}
+
+struct StatuslineCleanupTrait: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
+        try await StatuslineTempHomes.cleaningUp(function)
+    }
+}
+
+extension Trait where Self == StatuslineCleanupTrait {
+    static var cleansUpStatuslineTempHomes: Self { Self() }
+}
+
 /// Runs the real `wiggleroom-statusline` program the way Claude Code does: JSON on standard input,
 /// the output read back from standard output. Each test uses its own temp home folder.
-@Suite(.serialized) struct StatuslineEndToEndTests {
+@Suite(.serialized, .cleansUpStatuslineTempHomes) struct StatuslineEndToEndTests {
 
     static let binary: URL? = {
         if let p = ProcessInfo.processInfo.environment["WIGGLEROOM_STATUSLINE_BIN"] { return URL(fileURLWithPath: p) }
@@ -36,6 +94,11 @@ import Testing
         let root = ProcessInfo.processInfo.environment["WIGGLEROOM_TEST_TMP"] ?? NSTemporaryDirectory()
         let u = URL(fileURLWithPath: root).appendingPathComponent("wr-e2e-\(UUID().uuidString)")
         try! FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        if let homes = StatuslineTempHomes.current {
+            homes.add(u)
+        } else {
+            Issue.record("a temp home was made where nothing will delete it. Put .cleansUpStatuslineTempHomes on the test's suite.")
+        }
         return u
     }
 
@@ -315,5 +378,61 @@ import Testing
         #expect(s.limits.count == 3)
         let names = try FileManager.default.contentsOfDirectory(atPath: WiggleroomPaths(home: home).supportFolder.path)
         #expect(Set(names) == ["usage.json", ".usage.lock"])
+    }
+
+    // MARK: 1.0.1: the temp homes are deleted
+
+    final class HomeBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: URL?
+        var url: URL? {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+
+    static func exists(_ url: URL?) -> Bool { url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+
+    /// A temp home with a stand-in app in it, as `headroomPreviewHelperIsNeverRunAfterConnect` makes.
+    static func homeWithAnApp() throws -> URL {
+        let home = tempHome()
+        let program = home.appendingPathComponent("Wiggleroom.app/Contents/MacOS/zz-invented-program")
+        try FileManager.default.createDirectory(at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\n".utf8).write(to: program)
+        return home
+    }
+
+    @Test func tempHomesAreDeletedWhenATestPasses() async throws {
+        let box = HomeBox()
+        try await StatuslineTempHomes.cleaningUp {
+            box.url = try Self.homeWithAnApp()
+            #expect(Self.exists(box.url?.appendingPathComponent("Wiggleroom.app")), "the stand-in app was never made")
+        }
+        #expect(box.url != nil && !Self.exists(box.url), "a test that passed left its temp home behind")
+    }
+
+    @Test func tempHomesAreDeletedWhenATestFails() async {
+        struct InventedFailure: Error {}
+        let box = HomeBox()
+        await #expect(throws: InventedFailure.self) {
+            try await StatuslineTempHomes.cleaningUp {
+                box.url = try Self.homeWithAnApp()
+                throw InventedFailure()
+            }
+        }
+        #expect(box.url != nil && !Self.exists(box.url), "a test that threw left its temp home behind")
+    }
+
+    /// The trait really wraps this suite's tests, and a home made outside it fails its test.
+    @Test func theTraitCollectsThisSuitesTempHomes() throws {
+        let homes = try #require(StatuslineTempHomes.current, "this suite's tests don't run inside the cleanup")
+        let home = Self.tempHome()
+        #expect(homes.removeAll().isEmpty)
+        #expect(!Self.exists(home), "the collected home wasn't deleted")
+        let box = HomeBox()
+        withKnownIssue {
+            StatuslineTempHomes.$current.withValue(nil) { box.url = Self.tempHome() }
+        }
+        if let url = box.url { try? FileManager.default.removeItem(at: url) }
     }
 }

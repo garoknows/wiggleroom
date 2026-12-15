@@ -7,7 +7,7 @@ import Testing
 /// in a temporary home, in the shape Grok Bot uses: files named with the lowercase base32 form of
 /// an internal name, plus `.blob`. The one whose decoded name ends in `.weekly-usage.cache`
 /// holds the weekly percent, the reset and the time of the reading.
-@Suite struct GrokBotCacheReaderTests {
+@Suite(.cleansUpTempFolders) struct GrokBotCacheReaderTests {
     // Thursday Jan 14, 2027, 2:45 PM in Las Vegas (22:45 UTC).
     let now = date(2027, 1, 14, 14, 45, tz: vegas)
 
@@ -563,7 +563,7 @@ import Testing
 }
 
 /// Grok's saved numbers, Delete All Wiggleroom Data, and the words Settings shows.
-@Suite struct GrokDataTests {
+@Suite(.cleansUpTempFolders) struct GrokDataTests {
     @Test func savedNumbersComeBackAndAreRemoved() throws {
         let paths = WiggleroomPaths(home: makeTempHome())
         let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))

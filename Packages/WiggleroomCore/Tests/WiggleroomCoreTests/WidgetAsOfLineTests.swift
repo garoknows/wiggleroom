@@ -20,7 +20,8 @@ import Testing
         #expect(line.shared?.updatedAt == claude.display.updatedAt)
         #expect(line.shared?.freshness == .fresh)
         #expect(line.shared?.asOfText == "As of 9:29 PM")
-        #expect(line.older == [WidgetAsOfLine.Older(tool: .codex, time: "8:21 PM", day: nil)])
+        // Codex is only behind (its limit hasn't reset): its part is no warning.
+        #expect(line.older == [WidgetAsOfLine.Older(tool: .codex, time: "8:21 PM", day: nil, warning: false)])
         #expect(line.olderTexts(level: 0) == ["Codex 8:21 PM"])
         // Today's time is the only thing to say, so the middle version keeps it.
         #expect(line.olderTexts(level: 1) == ["Codex 8:21 PM"])
@@ -47,10 +48,10 @@ import Testing
         let fresh = WidgetAsOfLine.make([tool(.claudeCode, minutesOld: 2), tool(.codex, minutesOld: 21)])
         #expect(fresh.older.isEmpty)
         #expect(fresh.shared?.asOfText == "As of 9:10 PM")
-        // Both stale: one amber line with the older time.
+        // Both old, neither reset: one line with the older time, in grey (1.0.1).
         let stale = WidgetAsOfLine.make([tool(.claudeCode, minutesOld: 120), tool(.codex, minutesOld: 180)])
         #expect(stale.older.isEmpty)
-        #expect(stale.shared?.freshness == .stale)
+        #expect(stale.shared?.freshness == .stale && !stale.sharedWarning)
         #expect(stale.shared?.asOfText == "As of 6:31 PM")
         #expect(stale.olderTexts(level: 0).isEmpty)
     }

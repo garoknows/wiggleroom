@@ -31,7 +31,7 @@ import Testing
         #expect(plan.shared?.updatedAt == codex.display.updatedAt)
     }
 
-    @Test func bothOldIsOneAmberLine() {
+    @Test func bothOldIsOneLine() {
         let claude = tool(.claudeCode, minutesOld: 120), codex = tool(.codex, minutesOld: 180)
         let plan = ToolDisplay.asOfPlan([claude, codex])
         #expect(plan.separate.isEmpty)

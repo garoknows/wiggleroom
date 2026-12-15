@@ -1,7 +1,7 @@
 # The Homebrew cask, published in garoknows/homebrew-tap (brew install --cask garoknows/tap/wiggleroom).
 # scripts/update-cask.sh fills in the version and sha256 from a release; copy the result to the tap.
 cask "wiggleroom" do
-  version "1.0.0"
+  version "1.0.1"
   sha256 "9bfd52b42f777256fe0f25bc6aa62641a197c85088dc47b87db91510e3d3fbe3"
 
   url "https://github.com/garoknows/wiggleroom/releases/download/v#{version}/Wiggleroom-#{version}.dmg"
